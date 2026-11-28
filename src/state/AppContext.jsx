@@ -19,6 +19,7 @@ import {
 	removeDeviceFromSlots,
 	uid,
 } from "./helpers";
+import { allDevices, setPort, splitKey } from "./ports";
 import { clampSize, mkRack, rackOf, rackView, withRackSlots } from "./racks";
 
 export const INIT = DEFAULT_STATE;
@@ -337,6 +338,15 @@ function baseReducer(state, action) {
 			};
 		}
 
+		case "SET_PORT": {
+			// fields: { label?, to? } for port `key` ("devId:n"); `to: ""` unlinks
+			const ids = new Set(allDevices(state).map((d) => d.id));
+			const { key, fields = {} } = action;
+			if (!ids.has(splitKey(key)[0])) return state;
+			if (fields.to && !ids.has(splitKey(fields.to)[0])) return state;
+			return { ...state, conns: setPort(state.conns ?? {}, key, fields) };
+		}
+
 		case "ADD_CUSTOM_LIB":
 			return { ...state, customLib: [...state.customLib, action.entry] };
 
@@ -413,6 +423,7 @@ function baseReducer(state, action) {
 					slots: Array.from({ length: r.size }, mkSlot),
 				})),
 				devices: {},
+				conns: {},
 				selId: null,
 				selIds: [],
 			};
@@ -438,6 +449,8 @@ function mergeKey(action) {
 	if (action.type === "SET_POWER_CAP") return action.type;
 	if (action.type === "SET_RACK_NAME") return action.type + action.rackId;
 	if (action.type === "UPDATE_DEVICE") return action.type + action.deviceId;
+	if (action.type === "SET_PORT" && !("to" in (action.fields ?? {})))
+		return action.type + action.key;
 	return null;
 }
 

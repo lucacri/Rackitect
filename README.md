@@ -17,6 +17,7 @@ Rackitect helps you sketch, organize, and document rack layouts directly in the 
 - **Shelf support** — place smaller devices like mini PCs, Raspberry Pis, ONTs, and bridges on rack shelves.
 - **Power overview** — track rack power capacity and estimated device draw.
 - **Port metadata** — document RJ45, SFP, USB, HDMI, serial, IPMI, and other connections.
+- **Port map and cabling** — a faceplate view per device colored by speed with PoE marks; label what is plugged into each port and link ports to each other (patch panel to switch, switch to switch). Links travel in share links.
 - **Local persistence** — layouts are saved in your browser automatically.
 - **Import/export** — save layouts as JSON and load them again later.
 

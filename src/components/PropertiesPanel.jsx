@@ -9,6 +9,7 @@ import {
 } from "../data/constants";
 import { rackSummary, findRow, uid } from "../state/helpers";
 import { nudgeAction, rackOf, rackView } from "../state/racks";
+import PortMap from "./PortMap";
 
 // ── Rack summary view (nothing selected) ─────────────────────────────────────
 
@@ -335,6 +336,8 @@ function DeviceDetail({ device }) {
 					</div>
 				))}
 			</div>
+
+			<PortMap device={device} />
 
 			{/* Notes */}
 			<div className="props-field">

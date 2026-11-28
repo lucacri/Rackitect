@@ -1,5 +1,6 @@
 import { CAT_COLORS, MAX_RACK, MAX_U } from "../data/constants";
-import BUILTIN_LIBRARY from "../data/library";
+import BUILTIN_LIBRARY, { WRONG_PORTS } from "../data/library";
+import { normalizeConns } from "./ports";
 import { clampSize, mkRack } from "./racks";
 
 let _uid = 0;
@@ -20,6 +21,7 @@ export const DEFAULT_STATE = {
 	selIds: [], // multi-selection (shift/cmd-click or a whole group)
 	libOverrides: {}, // libId -> override fields
 	customLib: [], // user-created library entries
+	conns: {}, // "devId:port" -> { label?, to? } (see ports.js)
 };
 
 function numberInRange(value, fallback, min, max) {
@@ -65,6 +67,13 @@ function normalizeShelvedItems(shelfId, shelved) {
 	return shelf.shelved;
 }
 
+// Ports as saved, or the corrected library ports when they are an old wrong spec
+function fixedPorts(libId, ports) {
+	const wrong = WRONG_PORTS[libId];
+	if (!wrong || JSON.stringify(ports) !== JSON.stringify(wrong)) return ports;
+	return BUILTIN_LIBRARY.find((l) => l.libId === libId).ports.map((p) => ({ ...p }));
+}
+
 function normalizeDevice(id, dev, rackSize) {
 	if (!dev || typeof dev !== "object") return null;
 	const cat = CAT_COLORS[dev.cat] ? dev.cat : "custom";
@@ -79,7 +88,7 @@ function normalizeDevice(id, dev, rackSize) {
 		uH: numberInRange(dev.uH, 1, 1, rackSize),
 		u: numberInRange(dev.u, MAX_U, 1, MAX_U),
 		pwr: normalizePower(dev.pwr),
-		ports: normalizePorts(dev.ports),
+		ports: fixedPorts(dev.libId, normalizePorts(dev.ports)),
 		notes: typeof dev.notes === "string" ? dev.notes : "",
 		...(typeof dev.groupId === "string" ? { groupId: dev.groupId } : {}),
 	};
@@ -206,6 +215,7 @@ export function normalizeState(raw) {
 
 	return {
 		...DEFAULT_STATE,
+		conns: normalizeConns(raw.conns, { devices: globallyUniqueDevices }),
 		racks,
 		layout: raw.layout === "stack" ? "stack" : "side",
 		powerCap: numberInRange(raw.powerCap, DEFAULT_STATE.powerCap, 0, 1000000),

@@ -703,6 +703,82 @@ html, body, #root {
   gap: 4px;
 }
 
+/* Port map (faceplate) */
+.portmap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.portmap-block {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 20px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 4px;
+}
+.port {
+  --c: #5a5e70;
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid var(--c);
+  border-radius: 3px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 9px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.port.is-sfp { border-radius: 1px 1px 7px 7px; }
+.port.is-used { background: var(--c); color: #fff; font-weight: 700; }
+.port.is-sel { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
+.port.is-poe::after, .port-swatch.is-poe {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5c518;
+}
+.sp-25g  { --c: #a06cf0; }
+.sp-10g  { --c: #3d7fe8; }
+.sp-5g   { --c: #17a2a0; }
+.sp-2g5  { --c: #3f9e48; }
+.sp-1g   { --c: #8a6d3b; }
+.sp-slow { --c: #6b4f4f; }
+.portmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.portmap-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.port-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.port-swatch.is-poe { position: static; border-radius: 50%; }
+.portmap-edit { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.portmap-edit-title { font-size: 11px; font-weight: 700; }
+.portmap-list { list-style: none; margin: 0; padding: 0; font-size: 11px; }
+.portmap-list button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  padding: 2px 0;
+  cursor: pointer;
+  font-size: 11px;
+}
+.portmap-list b { display: inline-block; min-width: 18px; }
+
 /* Ports inline edit */
 .props-ports-header {
   display: flex;

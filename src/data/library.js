@@ -177,26 +177,27 @@ const BUILTIN_LIBRARY = [
     ports: [{ t: 'sfp', n: 8, s: '10GbE' }],
   },
   {
-    // 20× SFP+ 10G data ports + 4× SFP28 25G uplinks, no PoE
+    // 8× 2.5GbE RJ45 (1-8) + 16× 10GbE RJ45 (9-24) + 2× SFP28 25G (25-26), no PoE
     libId: 'uf-pro-xg24',
     name: 'USW-Pro-XG-24',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 90 },
     ports: [
-      { t: 'sfp',  n: 20, s: '10GbE' },
-      { t: 'qsfp', n: 4,  s: '25GbE' },
+      { t: 'ethernet', n: 8,  s: '2.5GbE' },
+      { t: 'ethernet', n: 16, s: '10GbE' },
+      { t: 'sfp',      n: 2,  s: '25GbE' },
     ],
   },
   {
-    // 8× GbE PoE+ (802.3at) + 8× 2.5GbE PoE++ (802.3bt) + 2× SFP+ 10G uplinks
+    // 12× GbE PoE+ (802.3at) + 4× 2.5GbE PoE++ (802.3bt) + 2× SFP+ 10G uplinks
     // PoE budget ~300W; total max draw ~370W
     libId: 'uf-pro-max16p',
     name: 'USW-Pro-Max-16-PoE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 370 },
     ports: [
-      { t: 'ethernet', n: 8, s: '1GbE PoE+' },
-      { t: 'ethernet', n: 8, s: '2.5GbE PoE++' },
+      { t: 'ethernet', n: 12, s: '1GbE PoE+' },
+      { t: 'ethernet', n: 4,  s: '2.5GbE PoE++' },
       { t: 'sfp',      n: 2, s: '10GbE' },
     ],
   },
@@ -351,5 +352,15 @@ const BUILTIN_LIBRARY = [
     ports: [],
   },
 ]
+
+// Ports these entries shipped with by mistake; saved devices that still have them load with the fix
+export const WRONG_PORTS = {
+  'uf-pro-xg24': [{ t: 'sfp', n: 20, s: '10GbE' }, { t: 'qsfp', n: 4, s: '25GbE' }],
+  'uf-pro-max16p': [
+    { t: 'ethernet', n: 8, s: '1GbE PoE+' },
+    { t: 'ethernet', n: 8, s: '2.5GbE PoE++' },
+    { t: 'sfp', n: 2, s: '10GbE' },
+  ],
+}
 
 export default BUILTIN_LIBRARY
