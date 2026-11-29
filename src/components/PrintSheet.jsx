@@ -1,6 +1,9 @@
 import { CAT_COLORS, MAX_U, PORT_LBL } from "../data/constants";
 import { useApp } from "../state/AppContext";
+import { allDevices, cableRows, netPorts } from "../state/ports";
 import { powerText, rackSheet } from "../state/printSheet";
+import { cablingRacks, GroupLegend } from "./CablingView";
+import { Faceplate, SpeedLegend } from "./PortMap";
 
 function portsText(ports) {
 	if (!ports.length) return "—";
@@ -157,14 +160,85 @@ function RackPage({ rack, state }) {
 	);
 }
 
+const end = (e) => `${e.name} · ${e.n}${e.label ? ` (${e.label})` : ""}`;
+
+// Second page per rack: faceplates and the cable list, for labeling both ends of each cable
+function CablingPage({ rack, devs, state }) {
+	const conns = state.conns ?? {};
+	const all = allDevices(state);
+	const byId = Object.fromEntries(all.map((d) => [d.id, d]));
+	const gname = Object.fromEntries((state.portGroups ?? []).map((g) => [g.id, g]));
+	const rows = cableRows(conns, devs, all);
+	return (
+		<section className="ps-page">
+			<header className="ps-head">
+				<div>
+					<h1>{rack.name} · cabling</h1>
+					<p>
+						{devs.length} networked device{devs.length > 1 ? "s" : ""} · {rows.length} cable
+						{rows.length === 1 ? "" : "s"}
+					</p>
+				</div>
+				<p className="ps-date">{new Date().toLocaleDateString()}</p>
+			</header>
+			<div className="portmap-legend">
+				<SpeedLegend ports={devs.flatMap(netPorts)} />
+			</div>
+			<GroupLegend />
+			<div className="ps-faceplates">
+				{devs.map((d) => (
+					<div key={d.id} className="ps-fp">
+						<b>{d.name}</b>
+						<Faceplate device={d} conns={conns} byId={byId} groups={state.portGroups} />
+					</div>
+				))}
+			</div>
+			<h2>Cable list</h2>
+			<table className="ps-table ps-cables">
+				<thead>
+					<tr>
+						<th aria-label="Labeled" />
+						<th>From</th>
+						<th>To</th>
+						<th>Group</th>
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map((r) => (
+						<tr key={r.key}>
+							<td className="ps-box">☐</td>
+							<td>{r.to ? end(r.from) : `${r.from.name} · ${r.from.n}`}</td>
+							<td>{r.to ? end(r.to) : r.from.label}</td>
+							<td>
+								{gname[r.g] && (
+									<>
+										<span className="ps-dot" style={{ background: gname[r.g].color }} />
+										{gname[r.g].name}
+									</>
+								)}
+							</td>
+						</tr>
+					))}
+					{!rows.length && (
+						<tr>
+							<td colSpan={4}>No cables yet: label or link ports in the port map.</td>
+						</tr>
+					)}
+				</tbody>
+			</table>
+		</section>
+	);
+}
+
 // Hidden on screen; the only thing shown when printing (see @media print in App.css)
 export default function PrintSheet() {
 	const { state } = useApp();
 	return (
 		<div className="print-sheet">
-			{state.racks.map((rack) => (
-				<RackPage key={rack.id} rack={rack} state={state} />
-			))}
+			{cablingRacks(state).flatMap(({ rack, devs }) => [
+				<RackPage key={rack.id} rack={rack} state={state} />,
+				devs.length > 0 && <CablingPage key={rack.id + "c"} rack={rack} devs={devs} state={state} />,
+			])}
 		</div>
 	);
 }

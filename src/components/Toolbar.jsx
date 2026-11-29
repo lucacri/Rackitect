@@ -5,7 +5,7 @@ import { useToast } from "../state/UIContext";
 import { normalizeState } from "../state/helpers";
 import { readShareHash, shareUrl } from "../state/share";
 
-export default function Toolbar() {
+export default function Toolbar({ view, setView }) {
 	const { state, dispatch, canUndo, canRedo, saveError } = useApp();
 	const { openDevModal, openConfirm } = useModal();
 	const toast = useToast();
@@ -109,6 +109,22 @@ export default function Toolbar() {
 			>
 				+ Rack
 			</button>
+			<div className="tb-toggle" role="group" aria-label="View">
+				{[
+					["rack", "Rack"],
+					["cabling", "Cabling"],
+				].map(([v, label]) => (
+					<button
+						key={v}
+						className="btn btn-sm"
+						aria-pressed={view === v}
+						onClick={() => setView(v)}
+						title={v === "cabling" ? "Every device's ports in rack order: group and move cables" : undefined}
+					>
+						{label}
+					</button>
+				))}
+			</div>
 			<div className="tb-toggle" role="group" aria-label="Rack layout">
 				{[
 					["side", "Side by side"],

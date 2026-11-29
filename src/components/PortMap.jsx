@@ -22,142 +22,181 @@ function blocks(ports) {
 	return out;
 }
 
-export default function PortMap({ device }) {
+export const portDesc = (p) => `${PORT_LBL[p.t] ?? p.t}${p.s ? " " + p.s : ""}`;
+
+// The live peer of a port, or null (a deleted device leaves a dead link until reload)
+export function peerOf(conns, byId, key) {
+	const to = conns[key]?.to;
+	if (!to) return null;
+	const [id, n] = splitKey(to);
+	return byId[id] ? { key: to, name: byId[id].name, n, label: conns[to]?.label } : null;
+}
+
+export const peerText = (p) =>
+	p ? `${p.name} · ${p.n}${p.label ? ` (${p.label})` : ""}` : "";
+
+// One device's ports as a faceplate. sel/hi: Sets of "devId:n" keys to outline / highlight.
+// portProps(key, port) adds handlers (click, drag) per port.
+export function Faceplate({ device, conns, byId, groups = [], sel, hi, portProps, onPort }) {
+	const color = Object.fromEntries(groups.map((g) => [g.id, g]));
+	return (
+		<div className="portmap" role="group" aria-label={`${device.name} ports`}>
+			{blocks(netPorts(device)).map((b) => (
+				<div
+					key={b[0].n}
+					className="portmap-block"
+					style={{ gridTemplateRows: b.length > 1 ? "repeat(2, var(--pw))" : "var(--pw)" }}
+				>
+					{b.map((p) => {
+						const k = portKey(device.id, p.n);
+						const pr = peerOf(conns, byId, k);
+						const { label, g } = conns[k] ?? {};
+						const grp = color[g];
+						const tip = [`${p.n}: ${portDesc(p)}`, grp && `Group: ${grp.name}`, label, pr && "→ " + peerText(pr)]
+							.filter(Boolean)
+							.join("\n");
+						return (
+							<button
+								key={p.n}
+								type="button"
+								className={[
+									"port",
+									"sp-" + speedTier(p.gbps),
+									p.t !== "ethernet" && "is-sfp",
+									p.poe && "is-poe",
+									(label || pr) && "is-used",
+									grp && "has-g",
+									sel?.has(k) && "is-sel",
+									hi?.has(k) && "is-peer",
+								]
+									.filter(Boolean)
+									.join(" ")}
+								style={grp ? { "--g": grp.color } : undefined}
+								title={tip}
+								aria-label={tip}
+								aria-pressed={!!sel?.has(k)}
+								onClick={onPort && ((e) => onPort(k, e))}
+								{...portProps?.(k, p)}
+							>
+								{p.n}
+							</button>
+						);
+					})}
+				</div>
+			))}
+		</div>
+	);
+}
+
+export function SpeedLegend({ ports }) {
+	return (
+		<>
+			{TIERS.filter(([t]) => ports.some((p) => speedTier(p.gbps) === t)).map(([t, name]) => (
+				<span key={t}>
+					<i className={"port-swatch sp-" + t} />
+					{name}
+				</span>
+			))}
+			{ports.some((p) => p.poe) && (
+				<span>
+					<i className="port-swatch is-poe" />
+					PoE
+				</span>
+			)}
+			<span>filled = in use</span>
+		</>
+	);
+}
+
+// Label and link fields for one port ("devId:n")
+export function PortFields({ portK }) {
 	const { state, dispatch } = useApp();
+	const conns = state.conns ?? {};
+	const devs = allDevices(state);
+	const byId = Object.fromEntries(devs.map((d) => [d.id, d]));
+	const [id, n] = splitKey(portK);
+	const port = netPorts(byId[id]).find((p) => p.n === n);
+	if (!port) return null;
+	const setPort = (fields) => dispatch({ type: "SET_PORT", key: portK, fields });
+	return (
+		<div className="portmap-edit">
+			<div className="portmap-edit-title">
+				{byId[id].name} · port {n} · {portDesc(port)}
+			</div>
+			<input
+				className="props-field-input"
+				type="text"
+				placeholder="What is plugged in (wall run, camera…)"
+				aria-label={`Port ${n} label`}
+				value={conns[portK]?.label ?? ""}
+				onChange={(e) => setPort({ label: e.target.value })}
+			/>
+			<select
+				className="props-field-input"
+				aria-label={`Port ${n} connects to`}
+				value={peerOf(conns, byId, portK)?.key ?? ""}
+				onChange={(e) => setPort({ to: e.target.value })}
+			>
+				<option value="">Not linked to a port</option>
+				{devs.map((d) => {
+					const dp = netPorts(d).filter((p) => portKey(d.id, p.n) !== portK);
+					if (!dp.length) return null;
+					return (
+						<optgroup key={d.id} label={d.name}>
+							{dp.map((p) => {
+								const k = portKey(d.id, p.n);
+								const taken = peerOf(conns, byId, k) && conns[k].to !== portK;
+								return (
+									<option key={k} value={k}>
+										{d.name} · {p.n} {portDesc(p)}
+										{taken ? " (in use)" : ""}
+									</option>
+								);
+							})}
+						</optgroup>
+					);
+				})}
+			</select>
+		</div>
+	);
+}
+
+export default function PortMap({ device }) {
+	const { state } = useApp();
 	const [sel, setSel] = useState(null);
 	const ports = netPorts(device);
 	if (!ports.length) return null;
 
 	const conns = state.conns ?? {};
-	const devs = allDevices(state);
-	const byId = Object.fromEntries(devs.map((d) => [d.id, d]));
-	// The live peer of a port, or null (a deleted device leaves a dead link until reload)
-	const peer = (key) => {
-		const to = conns[key]?.to;
-		if (!to) return null;
-		const [id, n] = splitKey(to);
-		return byId[id] ? { key: to, name: byId[id].name, n, label: conns[to]?.label } : null;
-	};
-	const peerText = (p) =>
-		p ? `${p.name} · ${p.n}${p.label ? ` (${p.label})` : ""}` : "";
-	const desc = (p) => `${PORT_LBL[p.t] ?? p.t}${p.s ? " " + p.s : ""}`;
-	const setPort = (key, fields) => dispatch({ type: "SET_PORT", key, fields });
-
-	const selPort = ports.find((p) => p.n === sel);
-	const selKey = selPort && portKey(device.id, selPort.n);
+	const byId = Object.fromEntries(allDevices(state).map((d) => [d.id, d]));
+	const selKey = sel && portKey(device.id, sel);
 	const used = ports.filter((p) => {
 		const k = portKey(device.id, p.n);
-		return conns[k]?.label || peer(k);
+		return conns[k]?.label || peerOf(conns, byId, k);
 	});
 
 	return (
 		<div className="props-field">
 			<label className="props-field-label">Port map</label>
-			<div className="portmap" role="group" aria-label="Port map">
-				{blocks(ports).map((b) => (
-					<div
-						key={b[0].n}
-						className="portmap-block"
-						style={{ gridTemplateRows: b.length > 1 ? "repeat(2, 20px)" : "20px" }}
-					>
-						{b.map((p) => {
-							const k = portKey(device.id, p.n);
-							const pr = peer(k);
-							const label = conns[k]?.label;
-							const tip = [`${p.n}: ${desc(p)}`, label, pr && "→ " + peerText(pr)]
-								.filter(Boolean)
-								.join("\n");
-							return (
-								<button
-									key={p.n}
-									type="button"
-									className={[
-										"port",
-										"sp-" + speedTier(p.gbps),
-										p.t !== "ethernet" && "is-sfp",
-										p.poe && "is-poe",
-										(label || pr) && "is-used",
-										sel === p.n && "is-sel",
-									]
-										.filter(Boolean)
-										.join(" ")}
-									title={tip}
-									aria-label={tip}
-									aria-pressed={sel === p.n}
-									onClick={() => setSel(sel === p.n ? null : p.n)}
-								>
-									{p.n}
-								</button>
-							);
-						})}
-					</div>
-				))}
-			</div>
+			<Faceplate
+				device={device}
+				conns={conns}
+				byId={byId}
+				groups={state.portGroups}
+				sel={new Set(selKey ? [selKey] : [])}
+				onPort={(k) => setSel(k === selKey ? null : splitKey(k)[1])}
+			/>
 			<div className="portmap-legend">
-				{TIERS.filter(([t]) => ports.some((p) => speedTier(p.gbps) === t)).map(
-					([t, name]) => (
-						<span key={t}>
-							<i className={"port-swatch sp-" + t} />
-							{name}
-						</span>
-					),
-				)}
-				{ports.some((p) => p.poe) && (
-					<span>
-						<i className="port-swatch is-poe" />
-						PoE
-					</span>
-				)}
-				<span>filled = in use</span>
+				<SpeedLegend ports={ports} />
 			</div>
 
-			{selPort && (
-				<div className="portmap-edit">
-					<div className="portmap-edit-title">
-						Port {selPort.n} · {desc(selPort)}
-					</div>
-					<input
-						className="props-field-input"
-						type="text"
-						placeholder="What is plugged in (wall run, camera…)"
-						aria-label={`Port ${selPort.n} label`}
-						value={conns[selKey]?.label ?? ""}
-						onChange={(e) => setPort(selKey, { label: e.target.value })}
-					/>
-					<select
-						className="props-field-input"
-						aria-label={`Port ${selPort.n} connects to`}
-						value={peer(selKey)?.key ?? ""}
-						onChange={(e) => setPort(selKey, { to: e.target.value })}
-					>
-						<option value="">Not linked to a port</option>
-						{devs.map((d) => {
-							const dp = netPorts(d).filter((p) => portKey(d.id, p.n) !== selKey);
-							if (!dp.length) return null;
-							return (
-								<optgroup key={d.id} label={d.name}>
-									{dp.map((p) => {
-										const k = portKey(d.id, p.n);
-										const taken = peer(k) && conns[k].to !== selKey;
-										return (
-											<option key={k} value={k}>
-												{d.name} · {p.n} {desc(p)}
-												{taken ? " (in use)" : ""}
-											</option>
-										);
-									})}
-								</optgroup>
-							);
-						})}
-					</select>
-				</div>
-			)}
+			{selKey && <PortFields portK={selKey} />}
 
 			{used.length > 0 && (
 				<ul className="portmap-list">
 					{used.map((p) => {
 						const k = portKey(device.id, p.n);
-						const pr = peer(k);
+						const pr = peerOf(conns, byId, k);
 						return (
 							<li key={p.n}>
 								<button type="button" onClick={() => setSel(p.n)}>

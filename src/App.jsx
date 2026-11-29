@@ -12,7 +12,7 @@ import PrintSheet    from './components/PrintSheet'
 const TABS = [['rack', 'Rack'], ['library', 'Library'], ['details', 'Details']]
 
 // On phones only one panel shows at a time (see .phone-tabs in App.css); desktop ignores data-tab
-function AppBody() {
+function AppBody({ view }) {
   const { state } = useApp()
   const [tab, setTab] = useState('rack')
   // Tapping a device on the rack opens its details
@@ -29,7 +29,7 @@ function AppBody() {
       </nav>
       <div className="app-body" data-tab={tab}>
         <LibraryPanel />
-        <RackCanvas />
+        <RackCanvas cabling={view === 'cabling'} />
         <PropertiesPanel />
       </div>
     </>
@@ -37,14 +37,15 @@ function AppBody() {
 }
 
 export default function App() {
+  const [view, setView] = useState('rack') // 'rack' | 'cabling', not saved
   return (
     <AppProvider>
       <DragProvider>
         <ModalProvider>
           <ToastProvider>
             <div className="app-shell">
-              <Toolbar />
-              <AppBody />
+              <Toolbar view={view} setView={setView} />
+              <AppBody view={view} />
               <footer className="app-footer">
                 <span>Built with love ❤️ by Lucacri</span>
               </footer>

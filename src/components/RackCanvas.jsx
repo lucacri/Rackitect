@@ -1,3 +1,4 @@
+import CablingView from "./CablingView";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { useDrag, useModal, useToast } from "../state/UIContext";
@@ -762,7 +763,7 @@ function RackPanel({ rack, selIds, onSelect }) {
 
 // ── RackCanvas ────────────────────────────────────────────────────────────────
 
-export default function RackCanvas() {
+export default function RackCanvas({ cabling = false }) {
 	const { state, dispatch } = useApp();
 	const { openConfirm } = useModal();
 	const toast = useToast();
@@ -827,7 +828,7 @@ export default function RackCanvas() {
 
 	return (
 		<main className="panel-center">
-			<div className={`racks is-${state.layout}`}>
+			{cabling ? <CablingView /> : <div className={`racks is-${state.layout}`}>
 				{state.racks.map((rack) => (
 					<RackPanel
 						key={rack.id}
@@ -836,7 +837,7 @@ export default function RackCanvas() {
 						onSelect={handleSelect}
 					/>
 				))}
-			</div>
+			</div>}
 		</main>
 	);
 }

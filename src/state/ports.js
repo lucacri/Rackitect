@@ -1,6 +1,8 @@
 // Network ports and cabling. A device's network ports are numbered 1..N in the
 // order of its port groups (UniFi numbers its faceplates the same way).
-// state.conns: { "devId:n": { label?, to?: "devId:n" } }, `to` always set on both ends.
+// state.conns: { "devId:n": { label?, to?: "devId:n", g?: groupId } }, `to` always set on both ends.
+// label and to are the cable (they move with it); g is the port's group (it stays on the port).
+// state.portGroups: [{ id, name, color }]
 // shortcut: links follow port numbers, so reordering a device's port groups moves them; store a port id if that bites.
 
 const NET = new Set(["ethernet", "sfp", "qsfp", "ipmi"]);
@@ -58,6 +60,7 @@ export function setPort(conns, key, fields) {
 		const e = { ...next[k], ...f };
 		if (!e.to) delete e.to;
 		if (!e.label) delete e.label;
+		if (!e.g) delete e.g;
 		if (Object.keys(e).length) next[k] = e;
 		else delete next[k];
 	};
@@ -73,11 +76,98 @@ export function setPort(conns, key, fields) {
 		put(key, { to });
 	}
 	if ("label" in fields) put(key, { label: fields.label });
+	if ("g" in fields) put(key, { g: fields.g });
 	return next;
 }
 
-// Saved conns, keeping only ports that exist and links that point both ways
+// Move port a's cable (label + link) to port b, swapping with whatever b had.
+// Far ends follow, so a switch port moved from 20 to 3 stays linked to its jack.
+export function swapPorts(conns, a, b) {
+	if (a === b) return conns;
+	const sw = (k) => (k === a ? b : k === b ? a : k);
+	const next = {};
+	for (const k of new Set([...Object.keys(conns), a, b])) {
+		const src = conns[sw(k)];
+		const e = {};
+		if (src?.label) e.label = src.label;
+		if (src?.to) e.to = sw(src.to);
+		if (conns[k]?.g) e.g = conns[k].g;
+		if (Object.keys(e).length) next[k] = e;
+	}
+	return next;
+}
+
+// The device that most of devId's ports link to, and how many of those links are off by number
+export function mainPeer(conns, devId) {
+	const hits = {};
+	for (const [k, v] of Object.entries(conns)) {
+		if (!v.to || splitKey(k)[0] !== devId) continue;
+		const [pid, pn] = splitKey(v.to);
+		if (pid === devId) continue;
+		const h = (hits[pid] ??= { id: pid, links: 0, off: 0 });
+		h.links++;
+		if (pn !== splitKey(k)[1]) h.off++;
+	}
+	return Object.values(hits).sort((x, y) => y.links - x.links)[0] ?? null;
+}
+
+// Line jack N of devId up with port N of peerId, by moving cables on the peer's side
+export function alignPorts(conns, devId, peerId, peerCount) {
+	let next = conns;
+	const ns = Object.keys(conns)
+		.filter((k) => splitKey(k)[0] === devId)
+		.map((k) => splitKey(k)[1])
+		.sort((x, y) => x - y);
+	for (const n of ns) {
+		const to = next[portKey(devId, n)]?.to;
+		if (!to || n > peerCount) continue;
+		const [pid] = splitKey(to);
+		if (pid === peerId && to !== portKey(peerId, n))
+			next = swapPorts(next, to, portKey(peerId, n));
+	}
+	return next;
+}
+
+// Print cable list for devs in order: one row per used port, a link listed once.
+// all: every device, so a link to another rack still names its far end.
+export function cableRows(conns, devs, all = devs) {
+	const byId = Object.fromEntries(all.map((d) => [d.id, d]));
+	const done = new Set();
+	const rows = [];
+	for (const d of devs) {
+		for (const p of netPorts(d)) {
+			const k = portKey(d.id, p.n);
+			const c = conns[k];
+			if (done.has(k) || !(c?.label || c?.to)) continue;
+			done.add(k);
+			const row = { key: k, from: { name: d.name, n: p.n, label: c.label ?? "" }, to: null, g: c.g };
+			if (c.to) {
+				done.add(c.to);
+				const [id, n] = splitKey(c.to);
+				const peer = byId[id];
+				row.to = { name: peer?.name ?? "?", n, label: conns[c.to]?.label ?? "" };
+			}
+			rows.push(row);
+		}
+	}
+	return rows;
+}
+
+export function normalizePortGroups(raw) {
+	if (!Array.isArray(raw)) return [];
+	const ids = new Set();
+	return raw
+		.filter((g) => typeof g?.id === "string" && g.id && !ids.has(g.id) && ids.add(g.id))
+		.map((g) => ({
+			id: g.id,
+			name: typeof g.name === "string" ? g.name.slice(0, 60) : "",
+			color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#888888",
+		}));
+}
+
+// Saved conns, keeping only ports that exist, links that point both ways, and known groups
 export function normalizeConns(raw, state) {
+	const gids = new Set((state.portGroups ?? []).map((g) => g.id));
 	if (!raw || typeof raw !== "object") return {};
 	const count = Object.fromEntries(
 		allDevices(state).map((d) => [d.id, netPorts(d).length]),
@@ -93,6 +183,7 @@ export function normalizeConns(raw, state) {
 		const e = {};
 		if (typeof v.label === "string" && v.label) e.label = v.label.slice(0, 200);
 		if (valid(v.to) && v.to !== k && raw[v.to]?.to === k) e.to = v.to;
+		if (gids.has(v.g)) e.g = v.g;
 		if (Object.keys(e).length) out[k] = e;
 	}
 	return out;

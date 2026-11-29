@@ -19,7 +19,7 @@ import {
 	removeDeviceFromSlots,
 	uid,
 } from "./helpers";
-import { allDevices, setPort, splitKey } from "./ports";
+import { alignPorts, allDevices, netPorts, normalizePortGroups, setPort, splitKey, swapPorts } from "./ports";
 import { clampSize, mkRack, rackOf, rackView, withRackSlots } from "./racks";
 
 export const INIT = DEFAULT_STATE;
@@ -344,7 +344,38 @@ function baseReducer(state, action) {
 			const { key, fields = {} } = action;
 			if (!ids.has(splitKey(key)[0])) return state;
 			if (fields.to && !ids.has(splitKey(fields.to)[0])) return state;
+			if (fields.g && !(state.portGroups ?? []).some((g) => g.id === fields.g)) return state;
 			return { ...state, conns: setPort(state.conns ?? {}, key, fields) };
+		}
+
+		case "SWAP_PORTS": {
+			// Move port a's cable to port b (swapping); both must be real network ports
+			const count = Object.fromEntries(allDevices(state).map((d) => [d.id, netPorts(d).length]));
+			const ok = (k) => {
+				const [id, n] = splitKey(k);
+				return n >= 1 && n <= (count[id] ?? 0);
+			};
+			if (!ok(action.a) || !ok(action.b)) return state;
+			const conns = swapPorts(state.conns ?? {}, action.a, action.b);
+			return conns === state.conns ? state : { ...state, conns };
+		}
+
+		case "ALIGN_PORTS": {
+			const devs = allDevices(state);
+			const peer = devs.find((d) => d.id === action.peerId);
+			if (!peer || !devs.some((d) => d.id === action.devId)) return state;
+			const conns = alignPorts(state.conns ?? {}, action.devId, peer.id, netPorts(peer).length);
+			return conns === state.conns ? state : { ...state, conns };
+		}
+
+		case "SET_PORT_GROUPS": {
+			// Replaces the group list; ports tagged with a removed group lose the tag
+			const portGroups = normalizePortGroups(action.groups);
+			const ids = new Set(portGroups.map((g) => g.id));
+			let conns = state.conns ?? {};
+			for (const [k, v] of Object.entries(conns))
+				if (v.g && !ids.has(v.g)) conns = setPort(conns, k, { g: "" });
+			return { ...state, portGroups, conns };
 		}
 
 		case "ADD_CUSTOM_LIB":
@@ -449,6 +480,8 @@ function mergeKey(action) {
 	if (action.type === "SET_POWER_CAP") return action.type;
 	if (action.type === "SET_RACK_NAME") return action.type + action.rackId;
 	if (action.type === "UPDATE_DEVICE") return action.type + action.deviceId;
+	// typing: the group id whose name is being typed
+	if (action.type === "SET_PORT_GROUPS" && action.typing) return action.type + action.typing;
 	if (action.type === "SET_PORT" && !("to" in (action.fields ?? {})))
 		return action.type + action.key;
 	return null;

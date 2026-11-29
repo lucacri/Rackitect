@@ -704,11 +704,11 @@ html, body, #root {
 }
 
 /* Port map (faceplate) */
-.portmap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.portmap { --pw: 20px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .portmap-block {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 20px;
+  grid-auto-columns: var(--pw);
   gap: 2px;
   padding: 3px;
   background: var(--bg);
@@ -717,8 +717,8 @@ html, body, #root {
 .port {
   --c: #5a5e70;
   position: relative;
-  width: 20px;
-  height: 20px;
+  width: var(--pw);
+  height: var(--pw);
   padding: 0;
   border: 2px solid var(--c);
   border-radius: 3px;
@@ -731,6 +731,17 @@ html, body, #root {
 .port.is-sfp { border-radius: 1px 1px 7px 7px; }
 .port.is-used { background: var(--c); color: #fff; font-weight: 700; }
 .port.is-sel { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
+.port.is-peer, .port-swatch.is-peer-swatch { outline: 2px dashed #f5c518; outline-offset: 1px; z-index: 1; }
+/* Group: a bar along the bottom of the port */
+.port.has-g::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--g);
+}
 .port.is-poe::after, .port-swatch.is-poe {
   content: "";
   position: absolute;
@@ -766,6 +777,28 @@ html, body, #root {
 .port-swatch.is-poe { position: static; border-radius: 50%; }
 .portmap-edit { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
 .portmap-edit-title { font-size: 11px; font-weight: 700; }
+/* Cabling view: every device's faceplate in rack order */
+.cabling { flex: 1; min-width: 0; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.cab-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; }
+.cab-group { display: inline-flex; align-items: center; gap: 4px; }
+.cab-group input[type="color"] { width: 24px; height: 24px; padding: 0; border: none; background: none; }
+.cab-group .props-field-input { width: 110px; }
+.cab-group small { color: var(--text-muted); }
+.cab-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  position: sticky; top: -24px; z-index: 3;
+  padding: 8px 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 12px;
+}
+.cab-bar .props-field-input { width: auto; }
+.cabling > .portmap-edit { max-width: 420px; }
+.cab-rack h2 { font-size: 13px; margin: 6px 0; }
+.cab-dev { padding: 6px 8px; margin-bottom: 6px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); }
+.cab-dev-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.cab-dev-name { background: none; border: none; padding: 0; color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cab-dev-name:hover { text-decoration: underline; }
+.cab-dev .portmap { margin: 0; }
+
 .portmap-list { list-style: none; margin: 0; padding: 0; font-size: 11px; }
 .portmap-list button {
   width: 100%;
@@ -1347,5 +1380,15 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
   .ps-table td:nth-child(2), .ps-table td:nth-child(4) { white-space: nowrap; }
   .ps-box { font-size: 11pt; width: 14pt; line-height: 1; }
   .ps-shelved td { color: #444; background: #fafafa; }
+  .print-sheet .portmap { --pw: 13pt; gap: 4pt; }
+  .print-sheet .port { font-size: 6pt; line-height: 9pt; border-width: 1.5pt; background: #fff; color: #111; }
+  .print-sheet .port.is-used { background: var(--c); color: #fff; }
+  .print-sheet .portmap-block { background: #e6e6e6; }
+  .print-sheet .portmap-legend, .print-sheet .cab-groups { font-size: 7.5pt; color: #333; margin: 2pt 0 4pt; }
+  .ps-faceplates { display: flex; flex-wrap: wrap; gap: 6pt 14pt; margin: 4pt 0 6pt; }
+  .ps-fp { break-inside: avoid; font-size: 8pt; }
+  .ps-fp b { display: block; margin-bottom: 1pt; }
+  .ps-cables td { padding: 1.5pt 4pt; }
+  .ps-cables td:nth-child(2), .ps-cables td:nth-child(3) { width: 42%; }
   .ps-dot { display: inline-block; width: 7pt; height: 7pt; border-radius: 2pt; margin-right: 4pt; vertical-align: -1px; }
 }

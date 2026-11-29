@@ -1,6 +1,6 @@
 import { CAT_COLORS, MAX_RACK, MAX_U } from "../data/constants";
 import BUILTIN_LIBRARY, { WRONG_PORTS } from "../data/library";
-import { normalizeConns } from "./ports";
+import { normalizeConns, normalizePortGroups } from "./ports";
 import { clampSize, mkRack } from "./racks";
 
 let _uid = 0;
@@ -21,7 +21,8 @@ export const DEFAULT_STATE = {
 	selIds: [], // multi-selection (shift/cmd-click or a whole group)
 	libOverrides: {}, // libId -> override fields
 	customLib: [], // user-created library entries
-	conns: {}, // "devId:port" -> { label?, to? } (see ports.js)
+	conns: {}, // "devId:port" -> { label?, to?, g? } (see ports.js)
+	portGroups: [], // [{ id, name, color }], port tags like "Cameras"
 };
 
 function numberInRange(value, fallback, min, max) {
@@ -213,9 +214,11 @@ export function normalizeState(raw) {
 		}),
 	);
 
+	const portGroups = normalizePortGroups(raw.portGroups);
 	return {
 		...DEFAULT_STATE,
-		conns: normalizeConns(raw.conns, { devices: globallyUniqueDevices }),
+		conns: normalizeConns(raw.conns, { devices: globallyUniqueDevices, portGroups }),
+		portGroups,
 		racks,
 		layout: raw.layout === "stack" ? "stack" : "side",
 		powerCap: numberInRange(raw.powerCap, DEFAULT_STATE.powerCap, 0, 1000000),
