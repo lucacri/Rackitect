@@ -1,6 +1,7 @@
 // Network ports and cabling. A device's network ports are numbered 1..N in the
 // order of its port groups (UniFi numbers its faceplates the same way).
-// state.conns: { "devId:n": { label?, to?: "devId:n", g?: groupId } }, `to` always set on both ends.
+// state.conns: { "devId:n": { label?, to?: "devId:n", g?: groupId, side?: "front"|"back" } }, `to` always set on both ends.
+// side: the cable's drawn side when the user overrode it (see state/wires.js), set on both ends.
 // label and to are the cable (they move with it); g is the port's group (it stays on the port).
 // state.portGroups: [{ id, name, color }]
 // shortcut: links follow port numbers, so reordering a device's port groups moves them; store a port id if that bites.
@@ -98,6 +99,7 @@ export function setPort(conns, key, fields) {
 	const put = (k, f) => {
 		const e = { ...next[k], ...f };
 		if (!e.to) delete e.to;
+		if (!e.to || !e.side) delete e.side;
 		if (!e.label) delete e.label;
 		if (!e.g) delete e.g;
 		if (Object.keys(e).length) next[k] = e;
@@ -110,12 +112,16 @@ export function setPort(conns, key, fields) {
 		if (to) {
 			const theirs = next[to]?.to;
 			if (theirs) put(theirs, { to: "" });
-			put(to, { to: key });
+			put(to, { to: key, side: "" }); // a new link starts on its derived side
 		}
-		put(key, { to });
+		put(key, { to, side: "" });
 	}
 	if ("label" in fields) put(key, { label: fields.label });
 	if ("g" in fields) put(key, { g: fields.g });
+	if ("side" in fields && next[key]?.to) {
+		put(key, { side: fields.side });
+		put(next[key].to, { side: fields.side });
+	}
 	return next;
 }
 
@@ -130,6 +136,7 @@ export function swapPorts(conns, a, b) {
 		const e = {};
 		if (src?.label) e.label = src.label;
 		if (src?.to) e.to = sw(src.to);
+		if (src?.side) e.side = src.side;
 		if (conns[k]?.g) e.g = conns[k].g;
 		if (Object.keys(e).length) next[k] = e;
 	}
@@ -222,6 +229,7 @@ export function normalizeConns(raw, state) {
 		const e = {};
 		if (typeof v.label === "string" && v.label) e.label = v.label.slice(0, 200);
 		if (valid(v.to) && v.to !== k && raw[v.to]?.to === k) e.to = v.to;
+		if (e.to && (v.side === "front" || v.side === "back") && raw[v.to].side === v.side) e.side = v.side;
 		if (gids.has(v.g)) e.g = v.g;
 		if (Object.keys(e).length) out[k] = e;
 	}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PORT_LBL } from "../data/constants";
 import { useApp } from "../state/AppContext";
+import { cableSide } from "../state/wires";
 import { allDevices, faceLines, moduleOf, netPorts, portKey, speedTier, splitKey } from "../state/ports";
 
 const TIERS = [
@@ -151,6 +152,20 @@ export function PortFields({ portK }) {
 					);
 				})}
 			</select>
+			{conns[portK]?.to && peerOf(conns, byId, portK) && (
+				<select
+					className="props-field-input"
+					aria-label={`Port ${n} cable side`}
+					value={conns[portK].side ?? ""}
+					onChange={(e) => setPort({ side: e.target.value })}
+				>
+					<option value="">
+						Cable side: auto ({cableSide({ ...conns, [portK]: { to: conns[portK].to } }, byId, portK, conns[portK].to)})
+					</option>
+					<option value="front">Cable side: front</option>
+					<option value="back">Cable side: back</option>
+				</select>
+			)}
 		</div>
 	);
 }

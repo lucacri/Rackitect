@@ -340,11 +340,12 @@ function baseReducer(state, action) {
 		}
 
 		case "SET_PORT": {
-			// fields: { label?, to? } for port `key` ("devId:n"); `to: ""` unlinks
+			// fields: { label?, to?, g?, side? } for port `key` ("devId:n"); `to: ""` unlinks, `side: ""` = derived
 			const ids = new Set(allDevices(state).map((d) => d.id));
 			const { key, fields = {} } = action;
 			if (!ids.has(splitKey(key)[0])) return state;
 			if (fields.to && !ids.has(splitKey(fields.to)[0])) return state;
+			if (fields.side && fields.side !== "front" && fields.side !== "back") return state;
 			if (fields.g && !(state.portGroups ?? []).some((g) => g.id === fields.g)) return state;
 			return { ...state, conns: setPort(state.conns ?? {}, key, fields) };
 		}

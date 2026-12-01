@@ -2,7 +2,10 @@
 // Shape: { libId, name, cat, uH, u, pwr: {type, conn, w}, ports: [{t, n, s}] }
 // pwr.type: 'cord' | 'brick' | 'poe' | 'usb' | 'passive'
 // port.t:   'ethernet'|'sfp'|'qsfp'|'usb-a'|'usb-c'|'hdmi'|'dp'|'serial'|'audio'|'ipmi'
-// face (optional): { rows, mod } front-panel drawing, see faceOf in state/ports.js
+// face (optional): { rows, mod, mm } front-panel drawing, see faceOf in state/ports.js
+// mm: { w, x0, pitch, gap } faceplate width, first port's left edge, port pitch and gap between
+// blocks, in mm, for drawing cables to scale (state/wires.js). Widths are Ubiquiti's spec sheets;
+// x0/pitch/gap are estimates, not measured from the panels.
 // UniFi port specs: techspecs.ui.com/unifi/<line>/<model> and the dl.ubnt.com quick start guides
 
 const BUILTIN_LIBRARY = [
@@ -121,6 +124,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-24-POE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 120 },
+    face: { mm: { w: 442, x0: 140, pitch: 14, gap: 10 } },
     ports: [
       { t: 'ethernet', n: 16, s: '1GbE PoE+' },
       { t: 'ethernet', n: 8,  s: '1GbE' },
@@ -200,7 +204,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-XG-24',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 90 },
-    face: { rows: 1, mod: 8 }, // one row of 24 in three blocks of 8
+    face: { rows: 1, mod: 8, mm: { w: 442, x0: 40, pitch: 13.5, gap: 6 } }, // one row of 24 in three blocks of 8
     ports: [
       { t: 'ethernet', n: 8,  s: '2.5GbE' },
       { t: 'ethernet', n: 16, s: '10GbE' },
@@ -214,7 +218,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-Max-16-PoE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 210 },
-    face: { rows: 1, mod: 8 }, // one row of 16 in two blocks of 8, SFP+ side by side
+    face: { rows: 1, mod: 8, mm: { w: 325.1, x0: 8, pitch: 14.5, gap: 6 } }, // one row of 16 in two blocks of 8, SFP+ side by side, screen on the right
     ports: [
       { t: 'ethernet', n: 12, s: '1GbE PoE+' },
       { t: 'ethernet', n: 4,  s: '2.5GbE PoE++' },
@@ -229,7 +233,7 @@ const BUILTIN_LIBRARY = [
     name: 'UDM-Pro',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 33 },
-    face: { rows: 2, mod: 8 }, // LAN 1-8 as 2x4, WAN 9 on its own
+    face: { rows: 2, mod: 8, mm: { w: 442.4, x0: 75, pitch: 14, gap: 8 } }, // LAN 1-8 as 2x4, WAN 9 on its own
     ports: [
       { t: 'ethernet', n: 9, s: '1GbE' },
       { t: 'sfp',      n: 2, s: '10GbE' },

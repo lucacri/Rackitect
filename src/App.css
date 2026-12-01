@@ -59,7 +59,11 @@ html, body, #root {
   background: var(--bg2);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
 }
+.toolbar > * { flex-shrink: 0; }
 
 .logo {
   font-size: 16px;
@@ -1396,3 +1400,17 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
 
 .props-face-row { display: flex; gap: 8px; margin-top: 4px; }
 .props-face-num { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-muted); flex: 1; }
+
+/* Cables drawn over the rack (RackWires) */
+.rack-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
+.wire-jack { fill: rgba(0, 0, 0, .45); stroke: rgba(255, 255, 255, .25); stroke-width: .6; }
+.wire-jack.is-used { fill: rgba(0, 0, 0, .7); stroke: rgba(255, 255, 255, .7); }
+.wire { fill: none; stroke-width: 1.6; stroke-linecap: round; opacity: .95; }
+.rack-wires.is-back .wire { stroke-dasharray: 4 2; opacity: .8; }
+.wire.is-power { stroke-width: 1.2; stroke-dasharray: 2 2; opacity: .6; }
+.wire-halo { fill: none; stroke: #f5c518; stroke-width: 6; opacity: .3; stroke-linecap: round; }
+.wire-halo.is-crossing { opacity: .5; }
+.wire-note { font-size: 10px; fill: #f5c518; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+/* The jacks take the tile's lower half: the port summary line steps aside */
+.has-wires .dev-row2 { visibility: hidden; }
+@media print { .rack-wires { display: none; } }

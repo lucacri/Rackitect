@@ -1,4 +1,5 @@
 import CablingView from "./CablingView";
+import RackWires from "./RackWires";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { useDrag, useModal, useToast } from "../state/UIContext";
@@ -180,6 +181,7 @@ function ShelfItem({ dev, shelfId, dispatch }) {
 	return (
 		<div
 			className="shelf-item"
+			data-shelved-id={dev.id}
 			style={{ flex: dev.u, background: bg, color: fg }}
 			draggable
 			onDragStart={(e) =>
@@ -559,7 +561,7 @@ function RackHeader({ rack }) {
 
 // ── RackPanel ─────────────────────────────────────────────────────────────────
 
-function RackPanel({ rack, selIds, onSelect }) {
+function RackPanel({ rack, selIds, onSelect, wires }) {
 	const { state, dispatch } = useApp();
 	const { drag, setDrag } = useDrag();
 	const toast = useToast();
@@ -753,6 +755,7 @@ function RackPanel({ rack, selIds, onSelect }) {
 							))}
 						</RackViewCtx.Provider>
 						{ghosts()}
+						{wires !== "off" && <RackWires side={wires} />}
 					</div>
 					<div className="rack-rail bot" />
 				</div>
@@ -763,7 +766,7 @@ function RackPanel({ rack, selIds, onSelect }) {
 
 // ── RackCanvas ────────────────────────────────────────────────────────────────
 
-export default function RackCanvas({ cabling = false }) {
+export default function RackCanvas({ cabling = false, wires = "off" }) {
 	const { state, dispatch } = useApp();
 	const { openConfirm } = useModal();
 	const toast = useToast();
@@ -828,13 +831,14 @@ export default function RackCanvas({ cabling = false }) {
 
 	return (
 		<main className="panel-center">
-			{cabling ? <CablingView /> : <div className={`racks is-${state.layout}`}>
+			{cabling ? <CablingView /> : <div className={`racks is-${state.layout}` + (wires !== "off" ? " has-wires" : "")}>
 				{state.racks.map((rack) => (
 					<RackPanel
 						key={rack.id}
 						rack={rack}
 						selIds={selIds}
 						onSelect={handleSelect}
+						wires={wires}
 					/>
 				))}
 			</div>}

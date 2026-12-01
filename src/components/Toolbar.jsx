@@ -4,8 +4,9 @@ import { useModal } from "../state/UIContext";
 import { useToast } from "../state/UIContext";
 import { normalizeState } from "../state/helpers";
 import { readShareHash, shareUrl } from "../state/share";
+import { WIRE_MODES } from "../state/wires";
 
-export default function Toolbar({ view, setView }) {
+export default function Toolbar({ view, setView, wires, setWires }) {
 	const { state, dispatch, canUndo, canRedo, saveError } = useApp();
 	const { openDevModal, openConfirm } = useModal();
 	const toast = useToast();
@@ -140,6 +141,21 @@ export default function Toolbar({ view, setView }) {
 					</button>
 				))}
 			</div>
+			{view === "rack" && (
+				<div className="tb-toggle" role="group" aria-label="Cables on the rack">
+					{WIRE_MODES.map(([mode, label]) => (
+						<button
+							key={mode}
+							className="btn btn-sm"
+							aria-pressed={wires === mode}
+							onClick={() => setWires(mode)}
+							title={mode === "off" ? undefined : `Draw the cables that run on the ${mode} of the rack`}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+			)}
 			<div className="tb-spacer" />
 			<span
 				className={"tb-save" + (saveError ? " is-error" : "")}
