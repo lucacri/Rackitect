@@ -21,6 +21,7 @@ import {
 } from "./helpers";
 import { alignPorts, allDevices, netPorts, normalizePortGroups, setPort, splitKey, swapPorts } from "./ports";
 import { clampSize, mkRack, rackOf, rackView, withRackSlots } from "./racks";
+import { usePlanFile } from "./planFile";
 
 export const INIT = DEFAULT_STATE;
 
@@ -549,6 +550,7 @@ export function AppProvider({ children }) {
 	);
 	const state = history.present;
 	const [saveError, setSaveError] = useState(false);
+	if (import.meta.env.DEV) usePlanFile(state, dispatch); // constant per build: dropped from the Pages bundle
 
 	// Persist on every state change
 	useEffect(() => {
