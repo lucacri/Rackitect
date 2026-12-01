@@ -2,6 +2,8 @@
 // Shape: { libId, name, cat, uH, u, pwr: {type, conn, w}, ports: [{t, n, s}] }
 // pwr.type: 'cord' | 'brick' | 'poe' | 'usb' | 'passive'
 // port.t:   'ethernet'|'sfp'|'qsfp'|'usb-a'|'usb-c'|'hdmi'|'dp'|'serial'|'audio'|'ipmi'
+// face (optional): { rows, mod } front-panel drawing, see faceOf in state/ports.js
+// UniFi port specs: techspecs.ui.com/unifi/<line>/<model> and the dl.ubnt.com quick start guides
 
 const BUILTIN_LIBRARY = [
   // ── Generic Networking ──────────────────────────────────────────────────────
@@ -114,11 +116,16 @@ const BUILTIN_LIBRARY = [
     ports: [{ t: 'ethernet', n: 24, s: '1GbE' }, { t: 'sfp', n: 2, s: '1GbE' }],
   },
   {
+    // ports 1-16 PoE+, 95W PoE budget
     libId: 'uf-usw24p',
-    name: 'USW-24-POE (250W)',
+    name: 'USW-24-POE',
     cat: 'unifi', uH: 1, u: 6,
-    pwr: { type: 'cord', conn: 'C13', w: 250 },
-    ports: [{ t: 'ethernet', n: 24, s: '1GbE PoE' }, { t: 'sfp', n: 2, s: '1GbE' }],
+    pwr: { type: 'cord', conn: 'C13', w: 120 },
+    ports: [
+      { t: 'ethernet', n: 16, s: '1GbE PoE+' },
+      { t: 'ethernet', n: 8,  s: '1GbE' },
+      { t: 'sfp',      n: 2,  s: '1GbE' },
+    ],
   },
   {
     libId: 'uf-usw48',
@@ -128,11 +135,16 @@ const BUILTIN_LIBRARY = [
     ports: [{ t: 'ethernet', n: 48, s: '1GbE' }, { t: 'sfp', n: 4, s: '1GbE' }],
   },
   {
+    // ports 1-32 PoE+, 195W PoE budget
     libId: 'uf-usw48p',
-    name: 'USW-48-POE (500W)',
+    name: 'USW-48-POE',
     cat: 'unifi', uH: 1, u: 6,
-    pwr: { type: 'cord', conn: 'C13', w: 500 },
-    ports: [{ t: 'ethernet', n: 48, s: '1GbE PoE' }, { t: 'sfp', n: 4, s: '1GbE' }],
+    pwr: { type: 'cord', conn: 'C13', w: 240 },
+    ports: [
+      { t: 'ethernet', n: 32, s: '1GbE PoE+' },
+      { t: 'ethernet', n: 16, s: '1GbE' },
+      { t: 'sfp',      n: 4,  s: '1GbE' },
+    ],
   },
   {
     libId: 'uf-pro24',
@@ -146,16 +158,22 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-48',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 34 },
-    ports: [{ t: 'ethernet', n: 48, s: '1GbE' }, { t: 'sfp', n: 2, s: '10GbE' }],
+    ports: [{ t: 'ethernet', n: 48, s: '1GbE' }, { t: 'sfp', n: 4, s: '10GbE' }],
   },
   {
     libId: 'uf-pro24p',
     name: 'USW-Pro-24-POE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 400 },
-    ports: [{ t: 'ethernet', n: 24, s: '1GbE PoE' }, { t: 'sfp', n: 2, s: '10GbE' }],
+    // ports 1-16 PoE+, 17-24 PoE++
+    ports: [
+      { t: 'ethernet', n: 16, s: '1GbE PoE+' },
+      { t: 'ethernet', n: 8,  s: '1GbE PoE++' },
+      { t: 'sfp',      n: 2,  s: '10GbE' },
+    ],
   },
   {
+    // shortcut: really 12x 1GbE + 12x 2.5GbE PoE+, but no Ubiquiti source says which numbers are which
     libId: 'uf-ent24p',
     name: 'USW-Enterprise-24-PoE',
     cat: 'unifi', uH: 1, u: 6,
@@ -167,7 +185,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Enterprise-48-PoE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 600 },
-    ports: [{ t: 'ethernet', n: 48, s: '1GbE PoE' }, { t: 'sfp', n: 4, s: '10GbE' }],
+    ports: [{ t: 'ethernet', n: 48, s: '2.5GbE PoE+' }, { t: 'sfp', n: 4, s: '10GbE' }],
   },
   {
     libId: 'uf-agg',
@@ -182,6 +200,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-XG-24',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 90 },
+    face: { rows: 1, mod: 8 }, // one row of 24 in three blocks of 8
     ports: [
       { t: 'ethernet', n: 8,  s: '2.5GbE' },
       { t: 'ethernet', n: 16, s: '10GbE' },
@@ -190,11 +209,12 @@ const BUILTIN_LIBRARY = [
   },
   {
     // 12× GbE PoE+ (802.3at) + 4× 2.5GbE PoE++ (802.3bt) + 2× SFP+ 10G uplinks
-    // PoE budget ~300W; total max draw ~370W
+    // PoE budget 180W; total max draw 210W
     libId: 'uf-pro-max16p',
     name: 'USW-Pro-Max-16-PoE',
     cat: 'unifi', uH: 1, u: 6,
-    pwr: { type: 'cord', conn: 'C13', w: 370 },
+    pwr: { type: 'cord', conn: 'C13', w: 210 },
+    face: { rows: 1, mod: 8 }, // one row of 16 in two blocks of 8, SFP+ side by side
     ports: [
       { t: 'ethernet', n: 12, s: '1GbE PoE+' },
       { t: 'ethernet', n: 4,  s: '2.5GbE PoE++' },
@@ -209,6 +229,7 @@ const BUILTIN_LIBRARY = [
     name: 'UDM-Pro',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 33 },
+    face: { rows: 2, mod: 8 }, // LAN 1-8 as 2x4, WAN 9 on its own
     ports: [
       { t: 'ethernet', n: 9, s: '1GbE' },
       { t: 'sfp',      n: 2, s: '10GbE' },
@@ -242,14 +263,14 @@ const BUILTIN_LIBRARY = [
     name: 'UNVR',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 30 },
-    ports: [{ t: 'ethernet', n: 2, s: '1GbE' }],
+    ports: [{ t: 'ethernet', n: 1, s: '1GbE' }, { t: 'sfp', n: 1, s: '10GbE' }],
   },
   {
     libId: 'uf-unvrpro',
     name: 'UNVR-Pro',
     cat: 'unifi', uH: 2, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 60 },
-    ports: [{ t: 'ethernet', n: 2, s: '1GbE' }],
+    ports: [{ t: 'ethernet', n: 1, s: '1GbE' }, { t: 'sfp', n: 1, s: '10GbE' }],
   },
   {
     libId: 'uf-uckg2p',
@@ -355,6 +376,13 @@ const BUILTIN_LIBRARY = [
 
 // Ports these entries shipped with by mistake; saved devices that still have them load with the fix
 export const WRONG_PORTS = {
+  'uf-usw24p': [{ t: 'ethernet', n: 24, s: '1GbE PoE' }, { t: 'sfp', n: 2, s: '1GbE' }],
+  'uf-usw48p': [{ t: 'ethernet', n: 48, s: '1GbE PoE' }, { t: 'sfp', n: 4, s: '1GbE' }],
+  'uf-pro48': [{ t: 'ethernet', n: 48, s: '1GbE' }, { t: 'sfp', n: 2, s: '10GbE' }],
+  'uf-pro24p': [{ t: 'ethernet', n: 24, s: '1GbE PoE' }, { t: 'sfp', n: 2, s: '10GbE' }],
+  'uf-ent48p': [{ t: 'ethernet', n: 48, s: '1GbE PoE' }, { t: 'sfp', n: 4, s: '10GbE' }],
+  'uf-unvr': [{ t: 'ethernet', n: 2, s: '1GbE' }],
+  'uf-unvrpro': [{ t: 'ethernet', n: 2, s: '1GbE' }],
   'uf-pro-xg24': [{ t: 'sfp', n: 20, s: '10GbE' }, { t: 'qsfp', n: 4, s: '25GbE' }],
   'uf-pro-max16p': [
     { t: 'ethernet', n: 8, s: '1GbE PoE+' },

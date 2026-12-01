@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PORT_LBL } from "../data/constants";
 import { useApp } from "../state/AppContext";
-import { allDevices, netPorts, portKey, speedTier, splitKey } from "../state/ports";
+import { allDevices, faceLines, moduleOf, netPorts, portKey, speedTier, splitKey } from "../state/ports";
 
 const TIERS = [
 	["25g", "25G+"],
@@ -10,17 +10,6 @@ const TIERS = [
 	["2g5", "2.5G"],
 	["1g", "1G"],
 ];
-
-// Faceplate blocks: each port group, cut into 12-port blocks, odd ports on top
-function blocks(ports) {
-	const out = [];
-	for (const p of ports) {
-		const last = out.at(-1);
-		if (last && last[0].group === p.group && last.length < 12) last.push(p);
-		else out.push([p]);
-	}
-	return out;
-}
 
 export const portDesc = (p) => `${PORT_LBL[p.t] ?? p.t}${p.s ? " " + p.s : ""}`;
 
@@ -41,18 +30,20 @@ export function Faceplate({ device, conns, byId, groups = [], sel, hi, portProps
 	const color = Object.fromEntries(groups.map((g) => [g.id, g]));
 	return (
 		<div className="portmap" role="group" aria-label={`${device.name} ports`}>
-			{blocks(netPorts(device)).map((b) => (
+			{faceLines(device).map((line) => (
+				<div key={line[0].ports[0].n} className="portmap-line">
+				{line.map((b) => (
 				<div
-					key={b[0].n}
+					key={b.ports[0].n}
 					className="portmap-block"
-					style={{ gridTemplateRows: b.length > 1 ? "repeat(2, var(--pw))" : "var(--pw)" }}
+					style={{ gridTemplateRows: `repeat(${b.rows}, var(--pw))` }}
 				>
-					{b.map((p) => {
+					{b.ports.map((p) => {
 						const k = portKey(device.id, p.n);
 						const pr = peerOf(conns, byId, k);
 						const { label, g } = conns[k] ?? {};
 						const grp = color[g];
-						const tip = [`${p.n}: ${portDesc(p)}`, grp && `Group: ${grp.name}`, label, pr && "→ " + peerText(pr)]
+						const tip = [`${p.n}: ${portDesc(p)}`, moduleOf(device, p.n), grp && `Group: ${grp.name}`, label, pr && "→ " + peerText(pr)]
 							.filter(Boolean)
 							.join("\n");
 						return (
@@ -82,6 +73,8 @@ export function Faceplate({ device, conns, byId, groups = [], sel, hi, portProps
 							</button>
 						);
 					})}
+				</div>
+				))}
 				</div>
 			))}
 		</div>
@@ -122,6 +115,7 @@ export function PortFields({ portK }) {
 		<div className="portmap-edit">
 			<div className="portmap-edit-title">
 				{byId[id].name} · port {n} · {portDesc(port)}
+				{moduleOf(byId[id], n) && ` · ${moduleOf(byId[id], n)}`}
 			</div>
 			<input
 				className="props-field-input"

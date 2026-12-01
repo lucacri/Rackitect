@@ -5,6 +5,8 @@
 // state.portGroups: [{ id, name, color }]
 // shortcut: links follow port numbers, so reordering a device's port groups moves them; store a port id if that bites.
 
+import BUILTIN_LIBRARY from "../data/library";
+
 const NET = new Set(["ethernet", "sfp", "qsfp", "ipmi"]);
 
 // "2.5GbE PoE++" -> 2.5, "100Mbps" -> 0.1, "" -> 0
@@ -39,6 +41,43 @@ export function netPorts(dev) {
 			});
 	});
 	return out;
+}
+
+// Front-panel drawing. rows: port rows; mod: ports per block (a patch panel module), 0 = no split.
+// Switches number down then across (odd ports on top); passive panels number left to right, row by row.
+export function faceOf(dev) {
+	const passive = dev?.pwr?.type === "passive";
+	const lib = BUILTIN_LIBRARY.find((l) => l.libId === dev?.libId)?.face;
+	return { rows: passive ? 1 : 2, mod: passive ? 0 : 12, ...lib, ...dev?.face, byRow: passive };
+}
+
+// The faceplate as lines of blocks: [[{ rows, ports }]]. A block never mixes port types.
+export function faceLines(dev) {
+	const ports = netPorts(dev);
+	const { rows, mod, byRow } = faceOf(dev);
+	const per = byRow ? Math.ceil(ports.length / rows) || 1 : ports.length;
+	const lines = [];
+	for (let i = 0; i < ports.length; i += per) lines.push(ports.slice(i, i + per));
+	return lines.map((line) => {
+		const out = [];
+		for (const p of line) {
+			const last = out.at(-1);
+			if (last && last.ports[0].t === p.t && (!mod || last.ports.length < mod)) last.ports.push(p);
+			else out.push({ ports: [p] });
+		}
+		for (const b of out) b.rows = byRow ? 1 : Math.min(rows, b.ports.length);
+		return out;
+	});
+}
+
+// "Module 2 (7-12)" for a port of a passive panel split into modules, else ""
+export function moduleOf(dev, n) {
+	if (dev?.pwr?.type !== "passive" || !faceOf(dev).mod) return "";
+	const blocks = faceLines(dev).flat();
+	const i = blocks.findIndex((b) => b.ports.some((p) => p.n === n));
+	if (i < 0) return "";
+	const ps = blocks[i].ports;
+	return `Module ${i + 1} (${ps[0].n}-${ps.at(-1).n})`;
 }
 
 export const portKey = (id, n) => `${id}:${n}`;

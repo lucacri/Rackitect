@@ -91,6 +91,14 @@ function normalizeDevice(id, dev, rackSize) {
 		pwr: normalizePower(dev.pwr),
 		ports: fixedPorts(dev.libId, normalizePorts(dev.ports)),
 		notes: typeof dev.notes === "string" ? dev.notes : "",
+		...(dev.face && typeof dev.face === "object"
+			? {
+					face: {
+						rows: Math.round(numberInRange(dev.face.rows, 1, 1, 4)),
+						mod: Math.round(numberInRange(dev.face.mod, 0, 0, 96)),
+					},
+				}
+			: {}),
 		...(typeof dev.groupId === "string" ? { groupId: dev.groupId } : {}),
 	};
 	if (cat === "shelf") {
