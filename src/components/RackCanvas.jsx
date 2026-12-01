@@ -1,5 +1,5 @@
 import CablingView from "./CablingView";
-import RackWires from "./RackWires";
+import RackWires, { WireLegend } from "./RackWires";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { useDrag, useModal, useToast } from "../state/UIContext";
@@ -755,7 +755,7 @@ function RackPanel({ rack, selIds, onSelect, wires }) {
 							))}
 						</RackViewCtx.Provider>
 						{ghosts()}
-						{wires !== "off" && <RackWires side={wires} />}
+						{wires !== "off" && <RackWires mode={wires} />}
 					</div>
 					<div className="rack-rail bot" />
 				</div>
@@ -831,6 +831,7 @@ export default function RackCanvas({ cabling = false, wires = "off" }) {
 
 	return (
 		<main className="panel-center">
+			{!cabling && wires !== "off" && <WireLegend mode={wires} />}
 			{cabling ? <CablingView /> : <div className={`racks is-${state.layout}` + (wires !== "off" ? " has-wires" : "")}>
 				{state.racks.map((rack) => (
 					<RackPanel

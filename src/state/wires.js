@@ -2,11 +2,36 @@
 // ports sit on a device tile, and which front cables look messy (slanted or crossing).
 import { faceLines, faceOf, netPorts, splitKey } from "./ports";
 
+// [mode, button label, tooltip]
 export const WIRE_MODES = [
-	["front", "Front wires"],
-	["back", "Back wires"],
-	["off", "Off"],
+	["front", "Front wires", "Patch cords and uplinks on the front of the rack"],
+	["back-eth", "Back: Ethernet", "Network cables behind the rack: rear ports and wall runs"],
+	["back-power", "Back: Power", "Power cords to the PDU or UPS"],
+	["back-both", "Back: Both", "Network cables and power cords behind the rack"],
+	["off", "Off", ""],
 ];
+
+// What a mode draws: { side: "front" | "back", eth, power }
+export const wireView = (mode) => ({
+	side: mode === "front" ? "front" : "back",
+	eth: mode !== "back-power",
+	power: mode === "back-power" || mode === "back-both",
+});
+
+// Short text code per port group, drawn at cable ends so groups never rely on colour alone:
+// the name's first letter, or its first two when the letter is taken. { groupId: "C" }
+export function groupCodes(groups = []) {
+	const out = {};
+	const taken = new Set();
+	for (const g of groups) {
+		const name = (g.name || "?").replace(/[^a-z0-9]/gi, "").toUpperCase() || "?";
+		let code = [name[0], name.slice(0, 2)].find((c) => !taken.has(c));
+		for (let i = 2; !code; i++) if (!taken.has(name[0] + i)) code = name[0] + i;
+		taken.add(code);
+		out[g.id] = code;
+	}
+	return out;
+}
 
 // Where a device's network ports are: switches and routers on the front, computers and
 // the like at the back, a patch panel on both (front jacks, punch-downs behind).
@@ -98,7 +123,7 @@ export function cableRole(byId, a, b) {
 }
 
 // Every linked cable once, plus a wall run (no b) behind each labelled patch panel jack
-// whose back is not already taken by a rack cable. Each: { a, b?, side, color, role }
+// whose back is not already taken by a rack cable. Each: { a, b?, side, color, role, g? }
 export function cableList(state, byId) {
 	const conns = state.conns ?? {};
 	const groups = Object.fromEntries((state.portGroups ?? []).map((g) => [g.id, g.color]));
@@ -109,11 +134,11 @@ export function cableList(state, byId) {
 		const linked = !!c.to && !!byId[splitKey(c.to)[0]];
 		if (linked && a < c.to) {
 			const role = cableRole(byId, a, c.to);
-			const g = groups[c.g] ?? groups[conns[c.to]?.g];
-			out.push({ a, b: c.to, side: cableSide(conns, byId, a, c.to), role, color: g ?? ROLE_COLORS[role] });
+			const g = c.g ?? conns[c.to]?.g;
+			out.push({ a, b: c.to, side: cableSide(conns, byId, a, c.to), role, color: groups[g] ?? ROLE_COLORS[role], g: groups[g] && g });
 		}
 		if (c.label && portFace(dev) === "both" && !(linked && cableSide(conns, byId, a, c.to) === "back")) {
-			out.push({ a, side: "back", role: "wall", color: groups[c.g] ?? ROLE_COLORS.wall });
+			out.push({ a, side: "back", role: "wall", color: groups[c.g] ?? ROLE_COLORS.wall, g: groups[c.g] && c.g });
 		}
 	}
 	return out;

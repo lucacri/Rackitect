@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import BUILTIN_LIBRARY from "../data/library";
 import { deviceFromLib } from "./helpers";
 import { normalizeConns, setPort, swapPorts } from "./ports";
-import { RACK_MM, ROLE_COLORS, cableList, cableSide, messyCables, portSpots, powerCords } from "./wires";
+import { RACK_MM, ROLE_COLORS, cableList, groupCodes, wireView, cableSide, messyCables, portSpots, powerCords } from "./wires";
 
 const dev = (libId, id) => ({ ...deviceFromLib(BUILTIN_LIBRARY.find((l) => l.libId === libId)), id });
 const devs = [dev("uf-usw24p", "sw"), dev("uf-udmpro", "gw"), dev("patch-panel", "pp"), dev("1u-server", "srv")];
@@ -141,4 +141,22 @@ it("loads old conns unchanged and keeps only matching, valid overrides", () => {
 		...link("sw:2", "gw:2"),
 		...link("sw:3", "gw:3"),
 	});
+});
+
+it("gives each port group a short unique code for cable ends", () => {
+	const g = (id, name) => ({ id, name, color: "#000000" });
+	expect(groupCodes([g("a", "Cameras (yellow)"), g("b", "Wall data"), g("c", "Wi-Fi / PoE"), g("d", "Cams 2")])).toEqual({
+		a: "C",
+		b: "W",
+		c: "WI",
+		d: "CA",
+	});
+	expect(groupCodes([g("a", "AP"), g("b", "AP"), g("c", "A"), g("d", "")])).toEqual({ a: "A", b: "AP", c: "A2", d: "?" });
+});
+
+it("splits the back view into Ethernet, power or both", () => {
+	expect(wireView("front")).toEqual({ side: "front", eth: true, power: false });
+	expect(wireView("back-eth")).toEqual({ side: "back", eth: true, power: false });
+	expect(wireView("back-power")).toEqual({ side: "back", eth: false, power: true });
+	expect(wireView("back-both")).toEqual({ side: "back", eth: true, power: true });
 });

@@ -38,7 +38,7 @@ function AppBody({ view, wires }) {
 
 export default function App() {
   const [view, setView] = useState('rack') // 'rack' | 'cabling', not saved
-  const [wires, setWires] = useState('off') // cables over the rack: 'front' | 'back' | 'off', not saved
+  const [wires, setWires] = useState('off') // cables over the rack: a WIRE_MODES key, not saved
   return (
     <AppProvider>
       <DragProvider>

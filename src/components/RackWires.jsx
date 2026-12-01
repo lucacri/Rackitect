@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
 import { allDevices, netPorts } from "../state/ports";
-import { RACK_MM, ROLE_COLORS, cableKey, cableList, messyCables, portSpots, powerCords } from "../state/wires";
+import { RACK_MM, cableKey, cableList, groupCodes, messyCables, portSpots, powerCords, wireView } from "../state/wires";
 
 // Tiles of the rack this overlay sits in, measured from the DOM: { id: { x, y, w, h } },
 // plus ppm: pixels per mm, as the slots span the rack opening.
@@ -26,10 +26,65 @@ const path = (a, b) => {
 	return `M${a.x},${a.y} C${a.x},${a.y + dy / 2} ${b.x},${b.y - dy / 2} ${b.x},${b.y}`;
 };
 
-// Power inlets sit at the right end of a tile, away from the jacks on the left.
-// SVG layer over one rack's tiles: the device jacks and the cables on `side` ("front" | "back")
-export default function RackWires({ side }) {
+// Cable kinds told apart by line style and width, never by colour alone (see .wire.is-* in App.css)
+const KINDS = [
+	["uplink", "Uplink (SFP/DAC, switch to switch)", "thick solid"],
+	["patch", "Patch cord (panel to device)", "solid"],
+	["device", "Rack device cable", "dashed"],
+	["wall", "Wall run behind a panel jack", "short dotted stub"],
+	["power", "Power cord to PDU/UPS", "thick dotted"],
+];
+
+// A short sample of a cable kind, drawn like the real thing
+const Sample = ({ kind }) => (
+	<svg width="34" height="10" aria-hidden="true">
+		<path className="wire-case" d="M2,5 H32" />
+		<path className={"wire is-" + kind} d="M2,5 H32" />
+	</svg>
+);
+
+// Key for the wire view: line styles, group codes and the messy-cable markers
+export function WireLegend({ mode }) {
 	const { state } = useApp();
+	const { side, eth, power } = wireView(mode);
+	const groups = state.portGroups ?? [];
+	const codes = groupCodes(groups);
+	const kinds = KINDS.filter(([k]) =>
+		k === "power" ? power : eth && (side === "front" ? k !== "wall" : true),
+	);
+	return (
+		<div className="wire-legend" role="note" aria-label="Wire key">
+			{kinds.map(([k, label, look]) => (
+				<span key={k}>
+					<Sample kind={k} /> {label} ({look})
+				</span>
+			))}
+			{eth && groups.length > 0 && (
+				<span>
+					Letters at cable ends are port groups:{" "}
+					{groups.map((g) => `${codes[g.id]} = ${g.name}`).join(", ")}
+				</span>
+			)}
+			{side === "front" && (
+				<span>
+					<svg width="34" height="12" aria-hidden="true">
+						<path className="wire-halo" d="M2,6 H32" />
+						<path className="wire-case" d="M2,6 H32" />
+						<path className="wire is-patch" d="M2,6 H32" />
+					</svg>{" "}
+					pale band = slanted or crossing, <b className="wire-x-key">✕</b> = crossing
+				</span>
+			)}
+		</div>
+	);
+}
+
+// Power inlets sit at the right end of a tile, away from the jacks on the left.
+// SVG layer over one rack's tiles: the device jacks and the cables `mode` asks for (WIRE_MODES)
+export default function RackWires({ mode }) {
+	const { state } = useApp();
+	const { side, eth, power } = wireView(mode);
+	const codes = groupCodes(state.portGroups ?? []);
 	const ref = useRef(null);
 	const [geo, setGeo] = useState({ tiles: {}, ppm: 0 });
 	const { tiles, ppm } = geo;
@@ -57,7 +112,9 @@ export default function RackWires({ side }) {
 		for (const n in ps) spots[`${id}:${n}`] = { ...ps[n], x: ps[n].x + t.x, y: ps[n].y + t.y };
 	}
 	const used = new Set();
-	const cables = cableList(state, byId).filter((c) => c.side === side && spots[c.a] && (!c.b || spots[c.b]));
+	const cables = eth
+		? cableList(state, byId).filter((c) => c.side === side && spots[c.a] && (!c.b || spots[c.b]))
+		: [];
 	for (const c of cables) used.add(c.a).add(c.b);
 	const lines = cables
 		.filter((c) => c.b)
@@ -66,7 +123,7 @@ export default function RackWires({ side }) {
 	const messy = side === "front" ? messyCables(lines, 8 * ppm) : { slanted: new Set(), crossing: new Set() };
 
 	const cords =
-		side === "back"
+		power
 			? powerCords(Object.keys(tiles).filter((id) => byId[id]).map((id) => ({ id, dev: byId[id], row: tiles[id].y })))
 			: [];
 	const outletsUsed = {};
@@ -100,25 +157,59 @@ export default function RackWires({ side }) {
 			{cables.map((c) => {
 				const k = cableKey(c);
 				const a = spots[c.a];
-				if (!c.b)
-					return <path key={k} className="wire" stroke={c.color} d={`M${a.x},${a.y} v-${a.s * 1.6}`} />;
-				const d = path(a, spots[c.b]);
-				const bad = messy.crossing.has(k) ? "is-crossing" : messy.slanted.has(k) ? "is-slanted" : "";
+				const code = codes[c.g];
+				if (!c.b) {
+					const top = a.y - a.s * 1.8;
+					return (
+						<g key={k}>
+							<path className="wire-case" d={`M${a.x},${a.y} V${top}`} />
+							<path className="wire is-wall" d={`M${a.x},${a.y} V${top}`} />
+							{code && <EndLabel x={a.x} y={top - 4} text={code} />}
+						</g>
+					);
+				}
+				const b = spots[c.b];
+				const d = path(a, b);
+				const cross = messy.crossing.has(k);
+				const bad = cross || messy.slanted.has(k);
 				return (
 					<g key={k}>
-						{bad && <path className={"wire-halo " + bad} d={d} />}
-						<path className="wire" stroke={c.color} d={d} />
+						{bad && <path className="wire-halo" d={d} />}
+						<path className="wire-case" d={d} />
+						<path className={"wire is-" + c.role} d={d} />
+						{code && <EndLabel {...toward(a, b)} text={code} />}
+						{code && <EndLabel {...toward(b, a)} text={code} />}
+						{cross && <EndLabel x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} text="✕" cls="is-x" />}
 					</g>
 				);
 			})}
-			{cordLines.map(({ id, a, b }) => (
-				<path key={"pwr" + id} className="wire is-power" stroke={ROLE_COLORS.power} d={path(a, b)} />
-			))}
+			{cordLines.map(({ id, a, b }) => {
+				const d = path(a, b);
+				return (
+					<g key={"pwr" + id}>
+						<path className="wire-case" d={d} />
+						<path className="wire is-power" d={d} />
+					</g>
+				);
+			})}
 			{side === "front" && (messy.slanted.size > 0 || messy.crossing.size > 0) && (
 				<text className="wire-note" x="4" y="12">
-					Highlighted: {messy.slanted.size} slanted, {messy.crossing.size} crossing of {lines.length} cables
+					{messy.slanted.size} slanted, {messy.crossing.size} crossing (✕) of {lines.length} cables
 				</text>
 			)}
 		</svg>
 	);
 }
+
+// A point 9px from a toward b, where an end label sits without hiding the port
+function toward(a, b) {
+	const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+	return { x: a.x + ((b.x - a.x) / len) * 9, y: a.y + ((b.y - a.y) / len) * 9 };
+}
+
+// Small high-contrast text: white on a black outline, readable on any tile
+const EndLabel = ({ x, y, text, cls = "" }) => (
+	<text className={"wire-label " + cls} x={x} y={y}>
+		{text}
+	</text>
+);
