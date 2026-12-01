@@ -3,12 +3,14 @@ import { useModal, useToast } from "../state/UIContext";
 import {
 	CAT_COLORS,
 	CAT_NAMES,
+	PANEL_SIZES,
 	PORT_LBL,
 	PORT_TYPES,
 	PWR_TYPES,
 } from "../data/constants";
 import { rackSummary, findRow, uid } from "../state/helpers";
 import { nudgeAction, rackOf, rackView } from "../state/racks";
+import { faceOf } from "../state/ports";
 import PortMap from "./PortMap";
 
 // ── Rack summary view (nothing selected) ─────────────────────────────────────
@@ -129,6 +131,60 @@ function RackSummary() {
 }
 
 // ── Device detail — inline edit form ─────────────────────────────────────────
+
+// Front-panel drawing: rows and block (module) size; passive panels also get size presets
+function FaceFields({ device, set }) {
+	const eth = device.ports?.findIndex((p) => p.t === "ethernet") ?? -1;
+	if (eth < 0 && !device.ports?.some((p) => ["sfp", "qsfp"].includes(p.t))) return null;
+	const face = faceOf(device);
+	const panel = face.byRow && eth >= 0;
+	const size = PANEL_SIZES.findIndex(([, n, r]) => device.ports[eth]?.n === n && face.rows === r);
+	const setFace = (f) => set({ face: { rows: face.rows, mod: face.mod, ...f } });
+	const num = (label, value, min, max, onChange) => (
+		<label className="props-face-num">
+			{label}
+			<input
+				className="props-field-input"
+				type="number"
+				min={min}
+				max={max}
+				value={value}
+				onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(+e.target.value || 0))))}
+			/>
+		</label>
+	);
+	return (
+		<div className="props-field">
+			<label className="props-field-label">Faceplate</label>
+			{panel && (
+				<select
+					className="props-field-input"
+					aria-label="Panel size"
+					value={size}
+					onChange={(e) => {
+						const [, n, rows] = PANEL_SIZES[+e.target.value] ?? [];
+						if (!n) return;
+						set({
+							ports: device.ports.map((p, i) => (i === eth ? { ...p, n } : p)),
+							face: { rows, mod: face.mod },
+						});
+					}}
+				>
+					{PANEL_SIZES.map(([label], i) => (
+						<option key={label} value={i}>
+							{label}
+						</option>
+					))}
+					<option value={-1}>Custom (set ports and rows)</option>
+				</select>
+			)}
+			<div className="props-face-row">
+				{num("Rows", face.rows, 1, 4, (rows) => setFace({ rows }))}
+				{num(panel ? "Module size (0 = none)" : "Ports per block", face.mod, 0, 96, (mod) => setFace({ mod }))}
+			</div>
+		</div>
+	);
+}
 
 function DeviceDetail({ device }) {
 	const { state, dispatch } = useApp();
@@ -336,6 +392,8 @@ function DeviceDetail({ device }) {
 					</div>
 				))}
 			</div>
+
+			<FaceFields device={device} set={set} />
 
 			<PortMap device={device} />
 

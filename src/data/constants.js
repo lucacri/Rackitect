@@ -47,3 +47,10 @@ export const CAT_NAMES = {
   custom:     'Custom',
   shelf:      'Shelves',
 }
+
+// Patch panel sizes: [label, ports, rows]
+export const PANEL_SIZES = [
+	["12 in one row", 12, 1],
+	["24 in one row", 24, 1],
+	["48 as 2 rows of 24", 48, 2],
+];

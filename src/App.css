@@ -705,6 +705,7 @@ html, body, #root {
 
 /* Port map (faceplate) */
 .portmap { --pw: 20px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.portmap-line { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 .portmap-block {
   display: grid;
   grid-auto-flow: column;
@@ -1392,3 +1393,6 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
   .ps-cables td:nth-child(2), .ps-cables td:nth-child(3) { width: 42%; }
   .ps-dot { display: inline-block; width: 7pt; height: 7pt; border-radius: 2pt; margin-right: 4pt; vertical-align: -1px; }
 }
+
+.props-face-row { display: flex; gap: 8px; margin-top: 4px; }
+.props-face-num { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-muted); flex: 1; }
