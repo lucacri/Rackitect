@@ -124,7 +124,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-24-POE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 120 },
-    face: { mm: { w: 442, x0: 140, pitch: 14, gap: 10 } },
+    face: { mm: { w: 442, x0: 212.3, pitch: 13.9, gap: 3.9 } }, // measured: front drawing on techspecs.ui.com (USW-24-POE)
     ports: [
       { t: 'ethernet', n: 16, s: '1GbE PoE+' },
       { t: 'ethernet', n: 8,  s: '1GbE' },
@@ -204,7 +204,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-XG-24',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 90 },
-    face: { rows: 1, mod: 8, mm: { w: 442, x0: 40, pitch: 13.5, gap: 6 } }, // one row of 24 in three blocks of 8
+    face: { rows: 1, mod: 8, mm: { w: 442, x0: 36.4, pitch: 14.3, gap: 3.3 } }, // one row of 24 in three blocks of 8; measured: front photo on techspecs.ui.com (USW-Pro-XG-24)
     ports: [
       { t: 'ethernet', n: 8,  s: '2.5GbE' },
       { t: 'ethernet', n: 16, s: '10GbE' },
@@ -218,7 +218,7 @@ const BUILTIN_LIBRARY = [
     name: 'USW-Pro-Max-16-PoE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 210 },
-    face: { rows: 1, mod: 8, mm: { w: 325.1, x0: 8, pitch: 14.5, gap: 6 } }, // one row of 16 in two blocks of 8, SFP+ side by side, screen on the right
+    face: { rows: 1, mod: 8, mm: { w: 325.1, x0: 36.5, pitch: 14.3, gap: 2.9 } }, // one row of 16 in two blocks of 8, SFP+ side by side, screen on the left; measured: front photo on techspecs.ui.com (USW-Pro-Max-16-PoE)
     ports: [
       { t: 'ethernet', n: 12, s: '1GbE PoE+' },
       { t: 'ethernet', n: 4,  s: '2.5GbE PoE++' },
@@ -233,7 +233,7 @@ const BUILTIN_LIBRARY = [
     name: 'UDM-Pro',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 33 },
-    face: { rows: 2, mod: 8, mm: { w: 442.4, x0: 75, pitch: 14, gap: 8 } }, // LAN 1-8 as 2x4, WAN 9 on its own
+    face: { rows: 2, mod: 8, mm: { w: 442.4, x0: 307.7, pitch: 15.8, gap: 10 } }, // screen left, drive bay middle, ports right: LAN 1-8 as 2x4, WAN 9, SFP+ 10 WAN over 11 LAN; measured: front drawing on techspecs.ui.com (UDM-Pro)
     ports: [
       { t: 'ethernet', n: 9, s: '1GbE' },
       { t: 'sfp',      n: 2, s: '10GbE' },

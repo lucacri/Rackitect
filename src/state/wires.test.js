@@ -71,11 +71,11 @@ it("draws to scale: the same mm lands on the same pixel whatever the rack's widt
 	pp.face = { rows: 1, mod: 6 };
 	expect(at(pp, 2, 600) - at(pp, 1, 600)).toBeCloseTo(16);
 	expect(at(pp, 7, 600) - at(pp, 6, 600)).toBeCloseTo(24); // module gap
-	// the 325 mm Pro Max 16 sits centred, its port 1 about three panel jacks right of jack 1
+	// the 325 mm Pro Max 16 sits centred, screen on the left: its port 1 about five panel jacks right of jack 1
 	const pm = dev("uf-pro-max16p", "pm");
 	const off = (at(pm, 1, 600) - at(pp, 1, 600)) / 16;
-	expect(off).toBeGreaterThan(2.5);
-	expect(off).toBeLessThan(3.5);
+	expect(off).toBeGreaterThan(4.5);
+	expect(off).toBeLessThan(5.2);
 });
 
 it("shrinks ports to fit a narrow tile", () => {
