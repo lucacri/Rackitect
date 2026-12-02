@@ -1348,7 +1348,7 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
 .print-sheet { display: none; }
 
 @media print {
-  @page { size: letter portrait; margin: 0.45in; }
+  @page { size: portrait; margin: 0.45in; } /* the printer's paper: A4 or Letter */
   html, body, #root { height: auto; overflow: visible; background: #fff; color: #111; }
   #root > :not(.print-sheet) { display: none !important; }
   .print-sheet { display: block; font-size: 9pt; line-height: 1.35; color: #111; }
@@ -1395,6 +1395,14 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
   .ps-fp b { display: block; margin-bottom: 1pt; }
   .ps-cables td { padding: 1.5pt 4pt; }
   .ps-cables td:nth-child(2), .ps-cables td:nth-child(3) { width: 42%; }
+  /* cable schedule: black on white, headers repeat when a table spans pages */
+  .ps-schedule .ps-table { font-size: 7.5pt; color: #000; }
+  .ps-schedule .ps-table thead { display: table-header-group; }
+  .ps-schedule .ps-table th { color: #000; }
+  .ps-schedule .ps-table td { border-bottom: 1px solid #999; padding: 1.5pt 3pt; white-space: normal; }
+  .ps-schedule .ps-table td:nth-child(2), .ps-schedule .ps-table td:nth-child(3) { white-space: nowrap; }
+  .ps-schedule h2 { color: #000; break-after: avoid; }
+  .ps-schedule .ps-head p { color: #000; }
   .ps-dot { display: inline-block; width: 7pt; height: 7pt; border-radius: 2pt; margin-right: 4pt; vertical-align: -1px; }
 }
 

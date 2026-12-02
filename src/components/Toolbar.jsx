@@ -5,6 +5,7 @@ import { useToast } from "../state/UIContext";
 import { normalizeState } from "../state/helpers";
 import { readShareHash, shareUrl } from "../state/share";
 import { WIRE_MODES } from "../state/wires";
+import { scheduleMarkdown } from "../state/schedule";
 
 export default function Toolbar({ view, setView, wires, setWires }) {
 	const { state, dispatch, canUndo, canRedo, saveError } = useApp();
@@ -65,6 +66,18 @@ export default function Toolbar({ view, setView, wires, setWires }) {
 		const json = JSON.stringify(state, null, 2);
 		const blob = new Blob([json], { type: "application/json" });
 		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = filename;
+		a.click();
+		URL.revokeObjectURL(url);
+		toast(`Exported ${filename}`);
+	}
+
+	// The cable schedule (also on the printout) as a Markdown file
+	function handleSchedule() {
+		const filename = (rackName || "rack").replace(/[^a-z0-9_-]/gi, "_") + "-cable-schedule.md";
+		const url = URL.createObjectURL(new Blob([scheduleMarkdown(state)], { type: "text/markdown" }));
 		const a = document.createElement("a");
 		a.href = url;
 		a.download = filename;
@@ -212,9 +225,16 @@ export default function Toolbar({ view, setView, wires, setWires }) {
 			<button
 				className="btn btn-sm"
 				onClick={() => window.print()}
-				title="Print one letter page per rack, to keep next to you while building"
+				title="Print one page per rack, then the cable schedule (per panel jack, direct links, per switch port)"
 			>
 				⎙ Print
+			</button>
+			<button
+				className="btn btn-sm"
+				onClick={handleSchedule}
+				title="Download the cable schedule as a Markdown file"
+			>
+				↓ Schedule .md
 			</button>
 			<button
 				className="btn btn-sm"

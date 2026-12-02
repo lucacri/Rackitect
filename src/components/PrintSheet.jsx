@@ -2,6 +2,7 @@ import { CAT_COLORS, MAX_U, PORT_LBL } from "../data/constants";
 import { useApp } from "../state/AppContext";
 import { allDevices, cableRows, netPorts } from "../state/ports";
 import { powerText, rackSheet } from "../state/printSheet";
+import { cableSchedule, groupKey } from "../state/schedule";
 import { cablingRacks, GroupLegend } from "./CablingView";
 import { Faceplate, SpeedLegend } from "./PortMap";
 
@@ -230,6 +231,58 @@ function CablingPage({ rack, devs, state }) {
 	);
 }
 
+// Cutover sheet after the rack pages: per panel jack, direct links, per switch port.
+// Black on white only: status words and group letters, no colour. Table headers repeat on each page.
+function SchedulePage({ state }) {
+	const tables = cableSchedule(state);
+	if (!tables.some((t) => t.rows.length)) return null;
+	const key = groupKey(state);
+	return (
+		<section className="ps-page ps-schedule">
+			<header className="ps-head">
+				<div>
+					<h1>Cable schedule</h1>
+					<p>
+						Status: installed = cabled, do not move · to cable = planned cord · unpatched = punched, no front
+						cord yet · reserved = spare port kept for a jack · free
+						{key && <><br />Group letters: {key}</>}
+					</p>
+				</div>
+				<p className="ps-date">{new Date().toLocaleDateString()}</p>
+			</header>
+			{tables.map((t) => (
+				<div key={t.title} className="ps-sched">
+					<h2>{t.title}</h2>
+					{t.rows.length ? (
+						<table className="ps-table">
+							<thead>
+								<tr>
+									<th aria-label="Done" />
+									{t.cols.map(([k, h]) => (
+										<th key={k}>{h}</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{t.rows.map((r, i) => (
+									<tr key={i}>
+										<td className="ps-box">☐</td>
+										{t.cols.map(([k]) => (
+											<td key={k}>{r[k]}</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					) : (
+						<p>None.</p>
+					)}
+				</div>
+			))}
+		</section>
+	);
+}
+
 // Hidden on screen; the only thing shown when printing (see @media print in App.css)
 export default function PrintSheet() {
 	const { state } = useApp();
@@ -239,6 +292,7 @@ export default function PrintSheet() {
 				<RackPage key={rack.id} rack={rack} state={state} />,
 				devs.length > 0 && <CablingPage key={rack.id + "c"} rack={rack} devs={devs} state={state} />,
 			])}
+			<SchedulePage state={state} />
 		</div>
 	);
 }
