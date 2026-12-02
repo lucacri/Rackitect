@@ -347,6 +347,8 @@ function baseReducer(state, action) {
 			if (fields.to && !ids.has(splitKey(fields.to)[0])) return state;
 			if (fields.side && fields.side !== "front" && fields.side !== "back") return state;
 			if (fields.g && !(state.portGroups ?? []).some((g) => g.id === fields.g)) return state;
+			// an installed cable is not relinked, and nothing is linked onto one: untick it first
+			if ("to" in fields && (state.conns?.[key]?.done || state.conns?.[fields.to]?.done)) return state;
 			return { ...state, conns: setPort(state.conns ?? {}, key, fields) };
 		}
 

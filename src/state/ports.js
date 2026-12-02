@@ -2,6 +2,7 @@
 // order of its port groups (UniFi numbers its faceplates the same way).
 // state.conns: { "devId:n": { label?, to?: "devId:n", g?: groupId, side?: "front"|"back" } }, `to` always set on both ends.
 // side: the cable's drawn side when the user overrode it (see state/wires.js), set on both ends.
+// done: true when the cable is installed for real (do not move it), set on both ends; moves and relinks skip it.
 // label and to are the cable (they move with it); g is the port's group (it stays on the port).
 // state.portGroups: [{ id, name, color }]
 // shortcut: links follow port numbers, so reordering a device's port groups moves them; store a port id if that bites.
@@ -100,6 +101,7 @@ export function setPort(conns, key, fields) {
 		const e = { ...next[k], ...f };
 		if (!e.to) delete e.to;
 		if (!e.to || !e.side) delete e.side;
+		if (!e.to || !e.done) delete e.done;
 		if (!e.label) delete e.label;
 		if (!e.g) delete e.g;
 		if (Object.keys(e).length) next[k] = e;
@@ -112,12 +114,16 @@ export function setPort(conns, key, fields) {
 		if (to) {
 			const theirs = next[to]?.to;
 			if (theirs) put(theirs, { to: "" });
-			put(to, { to: key, side: "" }); // a new link starts on its derived side
+			put(to, { to: key, side: "", done: "" }); // a new link starts on its derived side, not installed
 		}
-		put(key, { to, side: "" });
+		put(key, { to, side: "", done: "" });
 	}
 	if ("label" in fields) put(key, { label: fields.label });
 	if ("g" in fields) put(key, { g: fields.g });
+	if ("done" in fields && next[key]?.to) {
+		put(key, { done: !!fields.done });
+		put(next[key].to, { done: !!fields.done });
+	}
 	if ("side" in fields && next[key]?.to) {
 		put(key, { side: fields.side });
 		put(next[key].to, { side: fields.side });
@@ -128,7 +134,7 @@ export function setPort(conns, key, fields) {
 // Move port a's cable (label + link) to port b, swapping with whatever b had.
 // Far ends follow, so a switch port moved from 20 to 3 stays linked to its jack.
 export function swapPorts(conns, a, b) {
-	if (a === b) return conns;
+	if (a === b || conns[a]?.done || conns[b]?.done) return conns; // an installed cable stays where it is
 	const sw = (k) => (k === a ? b : k === b ? a : k);
 	const next = {};
 	for (const k of new Set([...Object.keys(conns), a, b])) {
@@ -137,6 +143,7 @@ export function swapPorts(conns, a, b) {
 		if (src?.label) e.label = src.label;
 		if (src?.to) e.to = sw(src.to);
 		if (src?.side) e.side = src.side;
+		if (src?.done) e.done = true;
 		if (conns[k]?.g) e.g = conns[k].g;
 		if (Object.keys(e).length) next[k] = e;
 	}
@@ -230,6 +237,7 @@ export function normalizeConns(raw, state) {
 		if (typeof v.label === "string" && v.label) e.label = v.label.slice(0, 200);
 		if (valid(v.to) && v.to !== k && raw[v.to]?.to === k) e.to = v.to;
 		if (e.to && (v.side === "front" || v.side === "back") && raw[v.to].side === v.side) e.side = v.side;
+		if (e.to && v.done === true && raw[v.to].done === true) e.done = true;
 		if (gids.has(v.g)) e.g = v.g;
 		if (Object.keys(e).length) out[k] = e;
 	}

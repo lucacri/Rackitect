@@ -129,6 +129,7 @@ export function PortFields({ portK }) {
 			<select
 				className="props-field-input"
 				aria-label={`Port ${n} connects to`}
+				disabled={!!conns[portK]?.done}
 				value={peerOf(conns, byId, portK)?.key ?? ""}
 				onChange={(e) => setPort({ to: e.target.value })}
 			>
@@ -165,6 +166,16 @@ export function PortFields({ portK }) {
 					<option value="front">Cable side: front</option>
 					<option value="back">Cable side: back</option>
 				</select>
+			)}
+			{conns[portK]?.to && peerOf(conns, byId, portK) && (
+				<label className="props-face-num">
+					<input
+						type="checkbox"
+						checked={!!conns[portK].done}
+						onChange={(e) => setPort({ done: e.target.checked })}
+					/>{" "}
+					Installed (do not move)
+				</label>
 			)}
 		</div>
 	);

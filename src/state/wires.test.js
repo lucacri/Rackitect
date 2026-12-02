@@ -178,3 +178,17 @@ it("keeps a device's mount through a save, and stores nothing for centred", () =
 	expect(normalizeState(plan({ align: "center", mm: 0 })).devices.pm).not.toHaveProperty("mount");
 	expect(normalizeState(plan({ align: "sideways", mm: 999 })).devices.pm.mount).toEqual({ align: "center", mm: 200 });
 });
+
+it("an installed (done) cable keeps the flag on both ends, survives a load, and is not moved", () => {
+	let c = setPort(link("pp:1", "sw:1"), "pp:1", { done: true });
+	expect(c["pp:1"].done && c["sw:1"].done).toBe(true);
+	const state = { devices: Object.fromEntries(devs.map((d) => [d.id, d])), racks: [], portGroups: [] };
+	expect(normalizeConns(c, state)["sw:1"].done).toBe(true);
+	expect(normalizeConns({ ...c, "sw:1": { to: "pp:1" } }, state)["pp:1"].done).toBeUndefined(); // one-sided flag is dropped
+	expect(swapPorts(c, "sw:1", "sw:2")).toBe(c); // stays put
+	expect(cableList({ conns: c }, byId).find((x) => x.b)?.done).toBe(true);
+	c = setPort(c, "pp:1", { done: false });
+	expect(c["pp:1"].done ?? c["sw:1"].done).toBeUndefined();
+	c = setPort(setPort(c, "pp:1", { done: true }), "pp:1", { to: "sw:3" }); // a relink is a new cable
+	expect(c["pp:1"].done ?? c["sw:3"].done).toBeUndefined();
+});

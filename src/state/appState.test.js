@@ -948,3 +948,14 @@ describe("several racks", () => {
 		expect(h.present.racks.map((r) => r.name)).toEqual(["ab", "b"]);
 	});
 });
+
+it("refuses to relink an installed cable or link onto one", () => {
+	const nic = { ...oneU, ports: [{ t: "ethernet", n: 2, s: "1GbE" }] };
+	let s = place(place(INIT, nic, 0), nic, 1);
+	const [a, b] = R(s).slots.slice(0, 2).map((sl) => sl.items[0].id);
+	s = reducer(s, { type: "SET_PORT", key: `${a}:1`, fields: { to: `${b}:1` } });
+	s = reducer(s, { type: "SET_PORT", key: `${a}:1`, fields: { done: true } });
+	expect(reducer(s, { type: "SET_PORT", key: `${a}:1`, fields: { to: `${b}:2` } })).toBe(s);
+	expect(reducer(s, { type: "SET_PORT", key: `${a}:2`, fields: { to: `${b}:1` } })).toBe(s);
+	expect(reducer(s, { type: "SET_PORT", key: `${a}:1`, fields: { label: "cam" } }).conns[`${a}:1`].label).toBe("cam");
+});

@@ -138,7 +138,7 @@ export function cableList(state, byId) {
 		if (linked && a < c.to) {
 			const role = cableRole(byId, a, c.to);
 			const g = c.g ?? conns[c.to]?.g;
-			out.push({ a, b: c.to, side: cableSide(conns, byId, a, c.to), role, color: groups[g] ?? ROLE_COLORS[role], g: groups[g] && g });
+			out.push({ a, b: c.to, side: cableSide(conns, byId, a, c.to), role, color: groups[g] ?? ROLE_COLORS[role], g: groups[g] && g, done: !!c.done });
 		}
 		if (c.label && portFace(dev) === "both" && !(linked && cableSide(conns, byId, a, c.to) === "back")) {
 			out.push({ a, side: "back", role: "wall", color: groups[c.g] ?? ROLE_COLORS.wall, g: groups[c.g] && c.g });

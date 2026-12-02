@@ -72,7 +72,7 @@ export function WireLegend({ mode }) {
 						<path className="wire-case" d="M2,6 H32" />
 						<path className="wire is-patch" d="M2,6 H32" />
 					</svg>{" "}
-					pale band = slanted or crossing, <b className="wire-x-key">✕</b> = crossing
+					pale band = slanted or crossing, <b className="wire-x-key">✕</b> = crossing, <b className="wire-x-key">✓</b> = installed (do not move)
 				</span>
 			)}
 		</div>
@@ -180,6 +180,7 @@ export default function RackWires({ mode }) {
 						{code && <EndLabel {...toward(a, b)} text={code} />}
 						{code && <EndLabel {...toward(b, a)} text={code} />}
 						{cross && <EndLabel x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} text="✕" cls="is-x" />}
+						{c.done && !cross && <EndLabel x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} text="✓" cls="is-done" />}
 					</g>
 				);
 			})}
