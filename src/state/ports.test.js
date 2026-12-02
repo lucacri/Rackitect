@@ -191,3 +191,21 @@ it("lists each cable once for the print sheet, in device order", () => {
 	expect(cableRows(c, [pp], [sw, pp])[0].to.name).toBe("Switch"); // far end in another rack
 
 });
+
+it("linking a computer port to a jack cables the jack's back and keeps its front cord, even an installed one", () => {
+	let s = rackWith("patch-panel", "uf-usw24p", "wyse-5070");
+	s = reducer(s, { type: "SET_PORT", key: "d0:1", fields: { to: "d1:1" } });
+	s = reducer(s, { type: "SET_PORT", key: "d0:1", fields: { done: true } });
+	s = reducer(s, { type: "SET_PORT", key: "d2:2", fields: { to: "d0:1", label: "wyse" } });
+	expect(s.conns["d0:1"]).toEqual({ to: "d1:1", done: true, back: "d2:2" });
+	expect(s.conns["d2:2"]).toEqual({ to: "d0:1", label: "wyse" });
+	expect(cableRows(s.conns, Object.values(s.devices)).map((r) => [r.from.name, r.from.n, r.to?.name, r.to?.n])).toEqual([
+		[s.devices.d0.name, 1, s.devices.d1.name, 1],
+		[s.devices.d0.name, 1, s.devices.d2.name, 2],
+	]);
+	// from the jack side, and only a panel takes a back link
+	s = reducer(s, { type: "SET_PORT", key: "d0:2", fields: { back: "d2:1" } });
+	expect(s.conns["d2:1"]).toEqual({ to: "d0:2" });
+	expect(reducer(s, { type: "SET_PORT", key: "d1:3", fields: { back: "d2:1" } })).toBe(s);
+	expect(normalizeState(JSON.parse(JSON.stringify(s))).conns).toEqual(s.conns);
+});

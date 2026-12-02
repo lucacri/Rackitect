@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PORT_LBL } from "../data/constants";
 import { useApp } from "../state/AppContext";
-import { cableSide } from "../state/wires";
+import { cableSide, rearLink } from "../state/wires";
 import { allDevices, faceLines, moduleOf, netPorts, portKey, speedTier, splitKey } from "../state/ports";
 
 const TIERS = [
@@ -14,9 +14,10 @@ const TIERS = [
 
 export const portDesc = (p) => `${PORT_LBL[p.t] ?? p.t}${p.s ? " " + p.s : ""}`;
 
-// The live peer of a port, or null (a deleted device leaves a dead link until reload)
-export function peerOf(conns, byId, key) {
-	const to = conns[key]?.to;
+// The live peer of a port, or null (a deleted device leaves a dead link until reload).
+// end "back": the device port cabled behind a patch panel jack (see ports.js).
+export function peerOf(conns, byId, key, end = "to") {
+	const to = conns[key]?.[end];
 	if (!to) return null;
 	const [id, n] = splitKey(to);
 	return byId[id] ? { key: to, name: byId[id].name, n, label: conns[to]?.label } : null;
@@ -42,9 +43,10 @@ export function Faceplate({ device, conns, byId, groups = [], sel, hi, portProps
 					{b.ports.map((p) => {
 						const k = portKey(device.id, p.n);
 						const pr = peerOf(conns, byId, k);
+						const bk = peerOf(conns, byId, k, "back");
 						const { label, g } = conns[k] ?? {};
 						const grp = color[g];
-						const tip = [`${p.n}: ${portDesc(p)}`, moduleOf(device, p.n), grp && `Group: ${grp.name}`, label, pr && "→ " + peerText(pr)]
+						const tip = [`${p.n}: ${portDesc(p)}`, moduleOf(device, p.n), grp && `Group: ${grp.name}`, label, pr && "→ " + peerText(pr), bk && "Back: " + peerText(bk)]
 							.filter(Boolean)
 							.join("\n");
 						return (
@@ -56,7 +58,7 @@ export function Faceplate({ device, conns, byId, groups = [], sel, hi, portProps
 									"sp-" + speedTier(p.gbps),
 									p.t !== "ethernet" && "is-sfp",
 									p.poe && "is-poe",
-									(label || pr) && "is-used",
+									(label || pr || bk) && "is-used",
 									grp && "has-g",
 									sel?.has(k) && "is-sel",
 									hi?.has(k) && "is-peer",
@@ -112,6 +114,8 @@ export function PortFields({ portK }) {
 	const port = netPorts(byId[id]).find((p) => p.n === n);
 	if (!port) return null;
 	const setPort = (fields) => dispatch({ type: "SET_PORT", key: portK, fields });
+	const jack = byId[id].pwr?.type === "passive";
+	const cord = conns[portK]?.to && conns[conns[portK].to]?.to === portK; // a patch cord, not a run behind a jack
 	return (
 		<div className="portmap-edit">
 			<div className="portmap-edit-title">
@@ -141,7 +145,10 @@ export function PortFields({ portK }) {
 						<optgroup key={d.id} label={d.name}>
 							{dp.map((p) => {
 								const k = portKey(d.id, p.n);
-								const taken = peerOf(conns, byId, k) && conns[k].to !== portK;
+								// a jack's back is free even when its front cord is in
+								const taken = rearLink(byId, portK, k)
+									? !!conns[k]?.back && conns[k].back !== portK
+									: peerOf(conns, byId, k) && conns[k].to !== portK;
 								return (
 									<option key={k} value={k}>
 										{d.name} · {p.n} {portDesc(p)}
@@ -153,7 +160,32 @@ export function PortFields({ portK }) {
 					);
 				})}
 			</select>
-			{conns[portK]?.to && peerOf(conns, byId, portK) && (
+			{jack && (
+				<select
+					className="props-field-input"
+					aria-label={`Port ${n} back connects to`}
+					value={peerOf(conns, byId, portK, "back")?.key ?? ""}
+					onChange={(e) => setPort({ back: e.target.value })}
+				>
+					<option value="">Back: no device cable (wall run or empty)</option>
+					{devs
+						.filter((d) => d.pwr?.type !== "passive")
+						.map((d) => (
+							<optgroup key={d.id} label={d.name}>
+								{netPorts(d).map((p) => {
+									const k = portKey(d.id, p.n);
+									return (
+										<option key={k} value={k} disabled={!!conns[k]?.done}>
+											Back: {d.name} · {p.n} {portDesc(p)}
+											{conns[k]?.to && conns[k].to !== portK ? " (in use)" : ""}
+										</option>
+									);
+								})}
+							</optgroup>
+						))}
+				</select>
+			)}
+			{cord && peerOf(conns, byId, portK) && (
 				<select
 					className="props-field-input"
 					aria-label={`Port ${n} cable side`}
@@ -167,7 +199,7 @@ export function PortFields({ portK }) {
 					<option value="back">Cable side: back</option>
 				</select>
 			)}
-			{conns[portK]?.to && peerOf(conns, byId, portK) && (
+			{cord && peerOf(conns, byId, portK) && (
 				<label className="props-face-num">
 					<input
 						type="checkbox"
@@ -192,7 +224,7 @@ export default function PortMap({ device }) {
 	const selKey = sel && portKey(device.id, sel);
 	const used = ports.filter((p) => {
 		const k = portKey(device.id, p.n);
-		return conns[k]?.label || peerOf(conns, byId, k);
+		return conns[k]?.label || peerOf(conns, byId, k) || peerOf(conns, byId, k, "back");
 	});
 
 	return (
@@ -217,11 +249,13 @@ export default function PortMap({ device }) {
 					{used.map((p) => {
 						const k = portKey(device.id, p.n);
 						const pr = peerOf(conns, byId, k);
+						const bk = peerOf(conns, byId, k, "back");
 						return (
 							<li key={p.n}>
 								<button type="button" onClick={() => setSel(p.n)}>
 									<b>{p.n}</b> {conns[k]?.label}
 									{pr && <span className="props-muted"> → {peerText(pr)}</span>}
+									{bk && <span className="props-muted"> · back: {peerText(bk)}</span>}
 								</button>
 							</li>
 						);

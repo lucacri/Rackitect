@@ -50,6 +50,16 @@ export function cableSide(conns, byId, a, b) {
 	return fa !== "back" && fb !== "back" ? "front" : "back";
 }
 
+// A link from port a to port b that runs behind a patch panel jack: { jack, dev } when one end is
+// a panel and the other a device whose ports are at the back (a computer), else null (a patch cord).
+export function rearLink(byId, a, b) {
+	const fa = portFace(byId[splitKey(a)[0]]);
+	const fb = portFace(byId[splitKey(b)[0]]);
+	if (fa === "both" && fb === "back") return { jack: a, dev: b };
+	if (fb === "both" && fa === "back") return { jack: b, dev: a };
+	return null;
+}
+
 // Width of the rack opening a full-width tile stands for (EIA 19": 450 mm between the rails)
 export const RACK_MM = 450;
 
@@ -126,7 +136,8 @@ export function cableRole(byId, a, b) {
 }
 
 // Every linked cable once, plus a wall run (no b) behind each labelled patch panel jack
-// whose back is not already taken by a rack cable. Each: { a, b?, side, color, role, g? }
+// whose back is not already taken by a cable. Each: { a, b?, side, color, role, g? }
+// A run behind a jack (see ports.js) has the jack as a, the device as b, role "device", side back.
 export function cableList(state, byId) {
 	const conns = state.conns ?? {};
 	const groups = Object.fromEntries((state.portGroups ?? []).map((g) => [g.id, g.color]));
@@ -135,12 +146,16 @@ export function cableList(state, byId) {
 		const dev = byId[splitKey(a)[0]];
 		if (!dev) continue;
 		const linked = !!c.to && !!byId[splitKey(c.to)[0]];
-		if (linked && a < c.to) {
+		if (linked && conns[c.to]?.back === a) {
+			const g = conns[c.to].g ?? c.g;
+			out.push({ a: c.to, b: a, side: "back", role: "device", color: groups[g] ?? ROLE_COLORS.device, g: groups[g] && g, done: false });
+		} else if (linked && a < c.to) {
 			const role = cableRole(byId, a, c.to);
 			const g = c.g ?? conns[c.to]?.g;
 			out.push({ a, b: c.to, side: cableSide(conns, byId, a, c.to), role, color: groups[g] ?? ROLE_COLORS[role], g: groups[g] && g, done: !!c.done });
 		}
-		if (c.label && portFace(dev) === "both" && !(linked && cableSide(conns, byId, a, c.to) === "back")) {
+		const backTaken = !!c.back && !!byId[splitKey(c.back)[0]];
+		if (c.label && portFace(dev) === "both" && !backTaken && !(linked && cableSide(conns, byId, a, c.to) === "back")) {
 			out.push({ a, side: "back", role: "wall", color: groups[c.g] ?? ROLE_COLORS.wall, g: groups[c.g] && c.g });
 		}
 	}

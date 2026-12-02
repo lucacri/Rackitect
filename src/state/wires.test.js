@@ -192,3 +192,45 @@ it("an installed (done) cable keeps the flag on both ends, survives a load, and 
 	c = setPort(setPort(c, "pp:1", { done: true }), "pp:1", { to: "sw:3" }); // a relink is a new cable
 	expect(c["pp:1"].done ?? c["sw:3"].done).toBeUndefined();
 });
+
+it("a run behind a jack keeps the jack's front cord: both are drawn, jack end first, no wall stub", () => {
+	const conns = {
+		"pp:1": { to: "sw:1", back: "srv:1", label: "rack run", g: "rack" },
+		"sw:1": { to: "pp:1" },
+		"srv:1": { to: "pp:1" },
+	};
+	const state = { conns, portGroups: [{ id: "rack", name: "Rack", color: "#654321" }] };
+	const got = cableList(state, byId).map(({ a, b, side, role, color }) => [a, b ?? null, side, role, color]);
+	expect(got).toEqual([
+		["pp:1", "sw:1", "front", "patch", "#654321"],
+		["pp:1", "srv:1", "back", "device", "#654321"],
+	]);
+});
+
+it("back links survive a reload only when both ends agree; old plans load unchanged", () => {
+	const state = { devices: byId, portGroups: [] };
+	const good = { "pp:1": { to: "sw:1", back: "srv:1" }, "sw:1": { to: "pp:1" }, "srv:1": { to: "pp:1" } };
+	expect(normalizeConns(good, state)).toEqual(good);
+	const bad = { "pp:1": { back: "srv:1" }, "srv:1": { to: "pp:2" }, "pp:2": { label: "x" } };
+	expect(normalizeConns(bad, state)).toEqual({ "pp:2": { label: "x" } });
+	const old = link("pp:2", "srv:2");
+	expect(normalizeConns(old, state)).toEqual(old);
+});
+
+it("setPort back: links the device, frees its old link, keeps the jack front; unlinking from the device clears back", () => {
+	let c = { ...link("pp:1", "sw:1", { done: true }), ...link("srv:1", "sw:2") };
+	c = setPort(c, "pp:1", { back: "srv:1" });
+	expect(c["pp:1"]).toEqual({ to: "sw:1", done: true, back: "srv:1" });
+	expect(c["srv:1"]).toEqual({ to: "pp:1" });
+	expect(c["sw:2"]).toBeUndefined();
+	c = setPort(c, "srv:1", { side: "front", done: true }); // not a patch cord: ignored
+	expect(c["pp:1"]).toEqual({ to: "sw:1", done: true, back: "srv:1" });
+	c = setPort(c, "srv:1", { to: "" });
+	expect(c["pp:1"]).toEqual({ to: "sw:1", done: true });
+	expect(c["srv:1"]).toBeUndefined();
+	// relinking the jack's front leaves the back alone
+	c = setPort(setPort(c, "pp:1", { back: "srv:2" }), "pp:1", { to: "sw:3" });
+	expect(c["pp:1"]).toEqual({ to: "sw:3", back: "srv:2" });
+	expect(swapPorts(c, "pp:1", "pp:2")["pp:2"]).toEqual({ to: "sw:3", back: "srv:2" });
+	expect(swapPorts(c, "pp:1", "pp:2")["srv:2"]).toEqual({ to: "pp:2" });
+});

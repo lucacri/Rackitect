@@ -1,17 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppContext";
-import { allDevices, netPorts } from "../state/ports";
+import { allDevices, netPorts, splitKey } from "../state/ports";
 import { RACK_MM, cableKey, cableList, groupCodes, messyCables, portSpots, powerCords, wireView } from "../state/wires";
 
-// Tiles of the rack this overlay sits in, measured from the DOM: { id: { x, y, w, h } },
-// plus ppm: pixels per mm, as the slots span the rack opening.
+// Tiles of every rack, measured from the DOM relative to this overlay's rack (box):
+// { id: { x, y, w, h, ppm, own } }. ppm: pixels per mm of the tile's rack, as its slots span
+// the rack opening; own: the tile is in this rack. Other racks' tiles let a cable reach them.
 function measure(box) {
 	const base = box.getBoundingClientRect();
 	const out = {};
-	for (const el of box.querySelectorAll("[data-dev-id], [data-shelved-id]")) {
+	for (const el of (box.closest(".racks") ?? box).querySelectorAll("[data-dev-id], [data-shelved-id]")) {
 		const r = el.getBoundingClientRect();
 		const id = el.dataset.devId ?? el.dataset.shelvedId;
-		out[id] = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+		const slots = el.closest(".rack-slots") ?? box;
+		const ppm = slots.getBoundingClientRect().width / RACK_MM;
+		out[id] = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, ppm, own: slots === box };
 	}
 	return { tiles: out, ppm: base.width / RACK_MM };
 }
@@ -30,7 +33,7 @@ const path = (a, b) => {
 const KINDS = [
 	["uplink", "Uplink (SFP/DAC, switch to switch)", "thick solid"],
 	["patch", "Patch cord (panel to device)", "solid"],
-	["device", "Rack device cable", "dashed"],
+	["device", "Device cable (to a panel jack's back or another device)", "dashed"],
 	["wall", "Wall run behind a panel jack", "short dotted stub"],
 	["power", "Power cord to PDU/UPS", "thick dotted"],
 ];
@@ -101,6 +104,8 @@ export default function RackWires({ mode }) {
 		if (!box) return;
 		const ro = new ResizeObserver(() => setTick((t) => t + 1));
 		ro.observe(box);
+		const all = box.closest(".racks");
+		if (all) ro.observe(all);
 		return () => ro.disconnect();
 	}, []);
 
@@ -108,14 +113,17 @@ export default function RackWires({ mode }) {
 	const spots = {};
 	for (const [id, t] of Object.entries(tiles)) {
 		if (!byId[id]) continue;
-		const ps = portSpots(byId[id], t.w, t.h, ppm);
+		const ps = portSpots(byId[id], t.w, t.h, t.ppm);
 		for (const n in ps) spots[`${id}:${n}`] = { ...ps[n], x: ps[n].x + t.x, y: ps[n].y + t.y };
 	}
+	// every rack's overlay sees all cables (so far ends show as used); a cable between racks is
+	// drawn once, by the rack holding its a end
 	const used = new Set();
-	const cables = eth
+	const reach = eth
 		? cableList(state, byId).filter((c) => c.side === side && spots[c.a] && (!c.b || spots[c.b]))
 		: [];
-	for (const c of cables) used.add(c.a).add(c.b);
+	for (const c of reach) used.add(c.a).add(c.b);
+	const cables = reach.filter((c) => tiles[splitKey(c.a)[0]]?.own);
 	const lines = cables
 		.filter((c) => c.b)
 		.map((c) => ({ key: cableKey(c), x1: spots[c.a].x, y1: spots[c.a].y, x2: spots[c.b].x, y2: spots[c.b].y }));
@@ -124,7 +132,7 @@ export default function RackWires({ mode }) {
 
 	const cords =
 		power
-			? powerCords(Object.keys(tiles).filter((id) => byId[id]).map((id) => ({ id, dev: byId[id], row: tiles[id].y })))
+			? powerCords(Object.keys(tiles).filter((id) => byId[id] && tiles[id].own).map((id) => ({ id, dev: byId[id], row: tiles[id].y })))
 			: [];
 	const outletsUsed = {};
 	const cordLines = cords.map(({ id, to }) => {
@@ -137,7 +145,7 @@ export default function RackWires({ mode }) {
 
 	return (
 		<svg ref={ref} className={`rack-wires is-${side}`} aria-hidden="true">
-			{Object.entries(tiles).flatMap(([id]) =>
+			{Object.entries(tiles).filter(([, t]) => t.own).flatMap(([id]) =>
 				netPorts(byId[id]).map((p) => {
 					const k = `${id}:${p.n}`;
 					const s = spots[k];

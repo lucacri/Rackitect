@@ -1,6 +1,8 @@
 // Network ports and cabling. A device's network ports are numbered 1..N in the
 // order of its port groups (UniFi numbers its faceplates the same way).
-// state.conns: { "devId:n": { label?, to?: "devId:n", g?: groupId, side?: "front"|"back" } }, `to` always set on both ends.
+// state.conns: { "devId:n": { label?, to?: "devId:n", back?: "devId:n", g?: groupId, side?: "front"|"back" } }.
+// A patch cord: `to` on both ends. A run behind a patch panel jack: the jack's `back` names the device
+// port and that port's `to` names the jack, so the jack keeps its front cord in `to`.
 // side: the cable's drawn side when the user overrode it (see state/wires.js), set on both ends.
 // done: true when the cable is installed for real (do not move it), set on both ends; moves and relinks skip it.
 // label and to are the cable (they move with it); g is the port's group (it stays on the port).
@@ -100,6 +102,7 @@ export function setPort(conns, key, fields) {
 	const put = (k, f) => {
 		const e = { ...next[k], ...f };
 		if (!e.to) delete e.to;
+		if (!e.back) delete e.back;
 		if (!e.to || !e.side) delete e.side;
 		if (!e.to || !e.done) delete e.done;
 		if (!e.label) delete e.label;
@@ -107,24 +110,43 @@ export function setPort(conns, key, fields) {
 		if (Object.keys(e).length) next[k] = e;
 		else delete next[k];
 	};
+	// unlink peer from k, whichever of its ends (front or back) points at k
+	const drop = (peer, k) => {
+		if (next[peer]?.to === k) put(peer, { to: "" });
+		else if (next[peer]?.back === k) put(peer, { back: "" });
+	};
 	if ("to" in fields) {
 		const old = next[key]?.to;
-		if (old) put(old, { to: "" });
+		if (old) drop(old, key);
 		const to = fields.to !== key ? fields.to : "";
 		if (to) {
 			const theirs = next[to]?.to;
-			if (theirs) put(theirs, { to: "" });
+			if (theirs) drop(theirs, to);
 			put(to, { to: key, side: "", done: "" }); // a new link starts on its derived side, not installed
 		}
 		put(key, { to, side: "", done: "" });
 	}
+	if ("back" in fields) {
+		// key is a panel jack; fields.back the device port cabled to its back
+		const old = next[key]?.back;
+		if (old) drop(old, key);
+		const dev = fields.back !== key ? fields.back : "";
+		if (dev) {
+			const theirs = next[dev]?.to;
+			if (theirs) drop(theirs, dev);
+			put(dev, { to: key, side: "", done: "" });
+		}
+		put(key, { back: dev });
+	}
+	// side and done belong to a patch cord (linked both ways), not to a run behind a jack
+	const cord = next[key]?.to && next[next[key].to]?.to === key;
 	if ("label" in fields) put(key, { label: fields.label });
 	if ("g" in fields) put(key, { g: fields.g });
-	if ("done" in fields && next[key]?.to) {
+	if ("done" in fields && cord) {
 		put(key, { done: !!fields.done });
 		put(next[key].to, { done: !!fields.done });
 	}
-	if ("side" in fields && next[key]?.to) {
+	if ("side" in fields && cord) {
 		put(key, { side: fields.side });
 		put(next[key].to, { side: fields.side });
 	}
@@ -142,6 +164,7 @@ export function swapPorts(conns, a, b) {
 		const e = {};
 		if (src?.label) e.label = src.label;
 		if (src?.to) e.to = sw(src.to);
+		if (src?.back) e.back = sw(src.back);
 		if (src?.side) e.side = src.side;
 		if (src?.done) e.done = true;
 		if (conns[k]?.g) e.g = conns[k].g;
@@ -185,22 +208,25 @@ export function alignPorts(conns, devId, peerId, peerCount) {
 // all: every device, so a link to another rack still names its far end.
 export function cableRows(conns, devs, all = devs) {
 	const byId = Object.fromEntries(all.map((d) => [d.id, d]));
-	const done = new Set();
+	const covered = new Set(); // ports already printed, at either end
+	const seen = new Set(); // cables already printed: "a>b" with a < b
 	const rows = [];
 	for (const d of devs) {
 		for (const p of netPorts(d)) {
 			const k = portKey(d.id, p.n);
 			const c = conns[k];
-			if (done.has(k) || !(c?.label || c?.to)) continue;
-			done.add(k);
-			const row = { key: k, from: { name: d.name, n: p.n, label: c.label ?? "" }, to: null, g: c.g };
-			if (c.to) {
-				done.add(c.to);
-				const [id, n] = splitKey(c.to);
-				const peer = byId[id];
-				row.to = { name: peer?.name ?? "?", n, label: conns[c.to]?.label ?? "" };
+			if (!(c?.label || c?.to || c?.back)) continue;
+			const from = { name: d.name, n: p.n, label: c.label ?? "" };
+			const links = [c.to, c.back].filter((t) => t && !seen.has([k, t].sort().join(">")));
+			if (!links.length && !covered.has(k)) rows.push({ key: k, from, to: null, g: c.g });
+			covered.add(k);
+			for (const t of links) {
+				seen.add([k, t].sort().join(">"));
+				covered.add(t);
+				const [id, n] = splitKey(t);
+				const to = { name: byId[id]?.name ?? "?", n, label: conns[t]?.label ?? "" };
+				rows.push({ key: rows.some((r) => r.key === k) ? `${k}>${t}` : k, from, to, g: c.g });
 			}
-			rows.push(row);
 		}
 	}
 	return rows;
@@ -235,9 +261,11 @@ export function normalizeConns(raw, state) {
 		if (!valid(k) || !v || typeof v !== "object") continue;
 		const e = {};
 		if (typeof v.label === "string" && v.label) e.label = v.label.slice(0, 200);
-		if (valid(v.to) && v.to !== k && raw[v.to]?.to === k) e.to = v.to;
-		if (e.to && (v.side === "front" || v.side === "back") && raw[v.to].side === v.side) e.side = v.side;
-		if (e.to && v.done === true && raw[v.to].done === true) e.done = true;
+		if (valid(v.to) && v.to !== k && (raw[v.to]?.to === k || raw[v.to]?.back === k)) e.to = v.to;
+		if (valid(v.back) && v.back !== k && raw[v.back]?.to === k) e.back = v.back;
+		const cord = e.to && raw[v.to].to === k;
+		if (cord && (v.side === "front" || v.side === "back") && raw[v.to].side === v.side) e.side = v.side;
+		if (cord && v.done === true && raw[v.to].done === true) e.done = true;
 		if (gids.has(v.g)) e.g = v.g;
 		if (Object.keys(e).length) out[k] = e;
 	}

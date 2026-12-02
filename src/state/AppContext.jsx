@@ -22,6 +22,7 @@ import {
 import { alignPorts, allDevices, netPorts, normalizePortGroups, setPort, splitKey, swapPorts } from "./ports";
 import { clampSize, mkRack, rackOf, rackView, withRackSlots } from "./racks";
 import { usePlanFile } from "./planFile";
+import { rearLink } from "./wires";
 
 export const INIT = DEFAULT_STATE;
 
@@ -340,11 +341,24 @@ function baseReducer(state, action) {
 		}
 
 		case "SET_PORT": {
-			// fields: { label?, to?, g?, side? } for port `key` ("devId:n"); `to: ""` unlinks, `side: ""` = derived
-			const ids = new Set(allDevices(state).map((d) => d.id));
-			const { key, fields = {} } = action;
-			if (!ids.has(splitKey(key)[0])) return state;
-			if (fields.to && !ids.has(splitKey(fields.to)[0])) return state;
+			// fields: { label?, to?, back?, g?, side? } for port `key` ("devId:n"); `to: ""` unlinks, `side: ""` = derived.
+			// back: the device port behind panel jack `key`. A `to` between a jack and a computer is such a run.
+			const devs = allDevices(state);
+			const byId = Object.fromEntries(devs.map((d) => [d.id, d]));
+			const { key, fields: { ...fields } = {} } = action;
+			if (!byId[splitKey(key)[0]]) return state;
+			if (fields.to && !byId[splitKey(fields.to)[0]]) return state;
+			if ("back" in fields && (byId[splitKey(key)[0]].pwr?.type !== "passive" || (fields.back && !byId[splitKey(fields.back)[0]])))
+				return state;
+			const rear = fields.to && rearLink(byId, key, fields.to);
+			if (rear) {
+				// the jack's own front cord (and its installed tick) is not touched
+				if (state.conns?.[rear.dev]?.done) return state;
+				delete fields.to;
+				const conns = setPort(state.conns ?? {}, rear.jack, { back: rear.dev });
+				return { ...state, conns: setPort(conns, key, fields) };
+			}
+			if ("back" in fields && state.conns?.[fields.back]?.done) return state;
 			if (fields.side && fields.side !== "front" && fields.side !== "back") return state;
 			if (fields.g && !(state.portGroups ?? []).some((g) => g.id === fields.g)) return state;
 			// an installed cable is not relinked, and nothing is linked onto one: untick it first
@@ -486,7 +500,7 @@ function mergeKey(action) {
 	if (action.type === "UPDATE_DEVICE") return action.type + action.deviceId;
 	// typing: the group id whose name is being typed
 	if (action.type === "SET_PORT_GROUPS" && action.typing) return action.type + action.typing;
-	if (action.type === "SET_PORT" && !("to" in (action.fields ?? {})))
+	if (action.type === "SET_PORT" && !("to" in (action.fields ?? {})) && !("back" in (action.fields ?? {})))
 		return action.type + action.key;
 	return null;
 }
