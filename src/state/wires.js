@@ -76,7 +76,10 @@ export function portSpots(dev, w, h, ppm) {
 		pitch *= room / widest;
 		gap *= room / widest;
 	}
-	const left = (w - plate * ppm) / 2; // faceplate's left edge in tile pixels
+	// faceplate's left edge in tile pixels: centred unless the device is mounted against a rail
+	const { align, mm: shift = 0 } = dev?.mount ?? {};
+	const free = w - plate * ppm;
+	const left = (align === "left" ? 0 : align === "right" ? free : free / 2) + shift * ppm;
 	const x0 = mm.x0 != null && mm.x0 + widest <= room ? mm.x0 : (plate - Math.min(widest, room)) / 2;
 
 	const top = Math.min(h * 0.45, 22);

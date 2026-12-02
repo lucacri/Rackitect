@@ -75,6 +75,15 @@ function fixedPorts(libId, ports) {
 	return BUILTIN_LIBRARY.find((l) => l.libId === libId).ports.map((p) => ({ ...p }));
 }
 
+// Where a narrower-than-19" device sits between the rails: { align, mm } (mm shifts it right).
+// Centred with no shift is the default and is not stored, so old plans stay byte-identical.
+function normalizeMount(m) {
+	if (!m || typeof m !== "object") return {};
+	const align = ["left", "right"].includes(m.align) ? m.align : "center";
+	const mm = Math.round(numberInRange(m.mm, 0, -200, 200) * 10) / 10;
+	return align === "center" && !mm ? {} : { mount: { align, mm } };
+}
+
 function normalizeDevice(id, dev, rackSize) {
 	if (!dev || typeof dev !== "object") return null;
 	const cat = CAT_COLORS[dev.cat] ? dev.cat : "custom";
@@ -100,6 +109,7 @@ function normalizeDevice(id, dev, rackSize) {
 				}
 			: {}),
 		...(typeof dev.groupId === "string" ? { groupId: dev.groupId } : {}),
+		...normalizeMount(dev.mount),
 	};
 	if (cat === "shelf") {
 		normalized.shelved = normalizeShelvedItems(id, dev.shelved);

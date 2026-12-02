@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import BUILTIN_LIBRARY from "../data/library";
-import { deviceFromLib } from "./helpers";
+import { deviceFromLib, normalizeState } from "./helpers";
 import { normalizeConns, setPort, swapPorts } from "./ports";
 import { RACK_MM, ROLE_COLORS, cableList, groupCodes, wireView, cableSide, messyCables, portSpots, powerCords } from "./wires";
 
@@ -159,4 +159,22 @@ it("splits the back view into Ethernet, power or both", () => {
 	expect(wireView("back-eth")).toEqual({ side: "back", eth: true, power: false });
 	expect(wireView("back-power")).toEqual({ side: "back", eth: false, power: true });
 	expect(wireView("back-both")).toEqual({ side: "back", eth: true, power: true });
+});
+
+it("draws a narrow device against the rail it is mounted on, plus its shift", () => {
+	const at = (d) => portSpots(d, 450, 54, 1)[1].x; // 1 px per mm
+	const pm = dev("uf-pro-max16p", "pm");
+	const centred = at(pm);
+	const free = 450 - 325.1;
+	expect(at({ ...pm, mount: { align: "left", mm: 0 } })).toBeCloseTo(centred - free / 2);
+	expect(at({ ...pm, mount: { align: "right", mm: 0 } })).toBeCloseTo(centred + free / 2);
+	expect(at({ ...pm, mount: { align: "left", mm: 5 } })).toBeCloseTo(centred - free / 2 + 5);
+});
+
+it("keeps a device's mount through a save, and stores nothing for centred", () => {
+	const plan = (mount) => ({ racks: [{ id: "r", size: 2, slots: [{ items: [{ id: "pm" }] }, { items: [] }] }],
+		devices: { pm: { ...dev("uf-pro-max16p", "pm"), mount } } });
+	expect(normalizeState(plan({ align: "left", mm: 3 })).devices.pm.mount).toEqual({ align: "left", mm: 3 });
+	expect(normalizeState(plan({ align: "center", mm: 0 })).devices.pm).not.toHaveProperty("mount");
+	expect(normalizeState(plan({ align: "sideways", mm: 999 })).devices.pm.mount).toEqual({ align: "center", mm: 200 });
 });

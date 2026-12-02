@@ -140,6 +140,7 @@ function FaceFields({ device, set }) {
 	const panel = face.byRow && eth >= 0;
 	const size = PANEL_SIZES.findIndex(([, n, r]) => device.ports[eth]?.n === n && face.rows === r);
 	const setFace = (f) => set({ face: { rows: face.rows, mod: face.mod, ...f } });
+	const mount = { align: "center", mm: 0, ...device.mount };
 	const num = (label, value, min, max, onChange) => (
 		<label className="props-face-num">
 			{label}
@@ -181,6 +182,21 @@ function FaceFields({ device, set }) {
 			<div className="props-face-row">
 				{num("Rows", face.rows, 1, 4, (rows) => setFace({ rows }))}
 				{num(panel ? "Module size (0 = none)" : "Ports per block", face.mod, 0, 96, (mod) => setFace({ mod }))}
+			</div>
+			<div className="props-face-row">
+				<label className="props-face-num">
+					Mounted
+					<select
+						className="props-field-input"
+						value={mount.align}
+						onChange={(e) => set({ mount: { ...mount, align: e.target.value } })}
+					>
+						<option value="center">Centred</option>
+						<option value="left">Against left rail</option>
+						<option value="right">Against right rail</option>
+					</select>
+				</label>
+				{num("Shift right (mm)", mount.mm, -200, 200, (mm) => set({ mount: { ...mount, mm } }))}
 			</div>
 		</div>
 	);
