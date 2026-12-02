@@ -119,9 +119,9 @@ const BUILTIN_LIBRARY = [
     ports: [{ t: 'ethernet', n: 24, s: '1GbE' }, { t: 'sfp', n: 2, s: '1GbE' }],
   },
   {
-    // ports 1-16 PoE+, 95W PoE budget
+    // ports 1-16 PoE+, 95W PoE budget, all ports 1G incl. the 2 SFP (techspecs.ui.com/unifi/switching/usw-24-poe; UniFi reports model USL24PB)
     libId: 'uf-usw24p',
-    name: 'USW-24-POE',
+    name: 'USW-24-PoE',
     cat: 'unifi', uH: 1, u: 6,
     pwr: { type: 'cord', conn: 'C13', w: 120 },
     face: { mm: { w: 442, x0: 212.3, pitch: 13.9, gap: 3.9 } }, // measured: front drawing on techspecs.ui.com (USW-24-POE)
