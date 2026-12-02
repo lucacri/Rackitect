@@ -35,6 +35,7 @@ const KINDS = [
 	["patch", "Patch cord (panel to device)", "solid"],
 	["device", "Device cable (to a panel jack's back or another device)", "dashed"],
 	["wall", "Wall run behind a panel jack", "short dotted stub"],
+	["unpatched", "Unpatched jack: punched, no front cord yet", "short dashed stub"],
 	["power", "Power cord to PDU/UPS", "thick dotted"],
 ];
 
@@ -53,7 +54,7 @@ export function WireLegend({ mode }) {
 	const groups = state.portGroups ?? [];
 	const codes = groupCodes(groups);
 	const kinds = KINDS.filter(([k]) =>
-		k === "power" ? power : eth && (side === "front" ? k !== "wall" : true),
+		k === "power" ? power : eth && (side === "front" ? k !== "wall" : k !== "unpatched"),
 	);
 	return (
 		<div className="wire-legend" role="note" aria-label="Wire key">
@@ -128,6 +129,7 @@ export default function RackWires({ mode }) {
 		.filter((c) => c.b)
 		.map((c) => ({ key: cableKey(c), x1: spots[c.a].x, y1: spots[c.a].y, x2: spots[c.b].x, y2: spots[c.b].y }));
 	// half a panel jack (8 mm) of drift still reads as straight
+	const unpatched = cables.filter((c) => c.role === "unpatched").length;
 	const messy = side === "front" ? messyCables(lines, 8 * ppm) : { slanted: new Set(), crossing: new Set() };
 
 	const cords =
@@ -167,12 +169,14 @@ export default function RackWires({ mode }) {
 				const a = spots[c.a];
 				const code = codes[c.g];
 				if (!c.b) {
-					const top = a.y - a.s * 1.8;
+					// a wall run goes up behind the panel; an unpatched jack's stub points down to its future cord
+					const down = c.role === "unpatched";
+					const end = down ? a.y + a.s * 2.4 : a.y - a.s * 1.8;
 					return (
 						<g key={k}>
-							<path className="wire-case" d={`M${a.x},${a.y} V${top}`} />
-							<path className="wire is-wall" d={`M${a.x},${a.y} V${top}`} />
-							{code && <EndLabel x={a.x} y={top - 4} text={code} />}
+							<path className="wire-case" d={`M${a.x},${a.y} V${end}`} />
+							<path className={"wire is-" + c.role} d={`M${a.x},${a.y} V${end}`} />
+							{code && <EndLabel x={a.x} y={end + (down ? 4 : -4)} text={code} />}
 						</g>
 					);
 				}
@@ -201,9 +205,10 @@ export default function RackWires({ mode }) {
 					</g>
 				);
 			})}
-			{side === "front" && (messy.slanted.size > 0 || messy.crossing.size > 0) && (
+			{side === "front" && (messy.slanted.size > 0 || messy.crossing.size > 0 || unpatched > 0) && (
 				<text className="wire-note" x="4" y="12">
 					{messy.slanted.size} slanted, {messy.crossing.size} crossing (✕) of {lines.length} cables
+					{unpatched > 0 && `, ${unpatched} unpatched jacks (dashed stubs)`}
 				</text>
 			)}
 		</svg>

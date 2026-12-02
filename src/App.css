@@ -1413,6 +1413,7 @@ button.props-dev-row { width: 100%; border: none; font: inherit; font-weight: 60
 .wire.is-patch { stroke-width: 1.8; }
 .wire.is-device { stroke-dasharray: 6 3; stroke-linecap: butt; }
 .wire.is-wall { stroke-dasharray: 1 2.5; stroke-width: 2.2; }
+.wire.is-unpatched { stroke-dasharray: 2.5 2; stroke-linecap: butt; stroke-width: 1.6; }
 .wire.is-power { stroke: #fff; stroke-width: 2.6; stroke-dasharray: 0.1 4.5; }
 .wire-case:has(+ .wire.is-uplink) { stroke-width: 5; }
 .wire-case:has(+ .wire.is-power) { stroke-width: 5; }

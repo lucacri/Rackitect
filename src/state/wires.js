@@ -122,6 +122,7 @@ export const ROLE_COLORS = {
 	patch: "#4dabf7", // patch panel to a device
 	device: "#69db7c", // anything else
 	wall: "#ffa94d", // wall run on a panel's back
+	unpatched: "#adb5bd", // labelled panel jack with no front cord yet
 	power: "#ff6b6b",
 };
 
@@ -138,6 +139,7 @@ export function cableRole(byId, a, b) {
 // Every linked cable once, plus a wall run (no b) behind each labelled patch panel jack
 // whose back is not already taken by a cable. Each: { a, b?, side, color, role, g? }
 // A run behind a jack (see ports.js) has the jack as a, the device as b, role "device", side back.
+// A labelled jack with no front cord also gets a front stub (no b, role "unpatched"): punched, not patched yet.
 export function cableList(state, byId) {
 	const conns = state.conns ?? {};
 	const groups = Object.fromEntries((state.portGroups ?? []).map((g) => [g.id, g.color]));
@@ -157,6 +159,9 @@ export function cableList(state, byId) {
 		const backTaken = !!c.back && !!byId[splitKey(c.back)[0]];
 		if (c.label && portFace(dev) === "both" && !backTaken && !(linked && cableSide(conns, byId, a, c.to) === "back")) {
 			out.push({ a, side: "back", role: "wall", color: groups[c.g] ?? ROLE_COLORS.wall, g: groups[c.g] && c.g });
+		}
+		if (c.label && portFace(dev) === "both" && !linked) {
+			out.push({ a, side: "front", role: "unpatched", color: ROLE_COLORS.unpatched, g: groups[c.g] && c.g });
 		}
 	}
 	return out;

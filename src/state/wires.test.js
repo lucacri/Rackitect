@@ -21,7 +21,7 @@ it("a saved override wins over the derived side", () => {
 	expect(cableSide(link("sw:1", "gw:1", { side: "back" }), byId, "sw:1", "gw:1")).toBe("back");
 });
 
-it("lists each cable once with its role colour, a group colour first, and wall runs behind labelled jacks", () => {
+it("lists each cable once with its role colour, a group colour first, and wall runs behind labelled jacks (unpatched stubs in front)", () => {
 	const conns = {
 		...link("pp:1", "sw:1"),
 		"pp:1": { to: "sw:1", label: "office" },
@@ -40,6 +40,7 @@ it("lists each cable once with its role colour, a group colour first, and wall r
 		["gw:10", "sw:25", "front", ROLE_COLORS.uplink],
 		["pp:2", "srv:1", "back", ROLE_COLORS.patch],
 		["pp:3", null, "back", ROLE_COLORS.wall],
+		["pp:3", null, "front", ROLE_COLORS.unpatched], // labelled, no front cord: unpatched stub
 		["srv:2", "sw:5", "back", "#123456"],
 	]);
 });
